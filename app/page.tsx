@@ -7,42 +7,45 @@ import {
   Search,
   Star,
 } from "lucide-react";
-import {
-  formatCents,
-  foundingPriceCents,
-  platformConfig,
-} from "@/lib/config";
+import { formatCents, platformConfig } from "@/lib/config";
+import { applyFoundingDiscount, getPricing, type Pricing } from "@/lib/data";
 
-const { pricing, coverage } = platformConfig;
+const { coverage } = platformConfig;
 
-const plans = [
-  {
-    name: "Agent",
-    monthlyCents: pricing.agentMonthlyCents,
-    blurb: "For agents and brokerages booking sign work.",
-    features: [
-      "Browse verified local installers",
-      "Photo proof on every completed job",
-      "Order history and receipts per listing",
-      "Saved installers and repeat booking",
-    ],
-    cta: "Join as an agent",
-  },
-  {
-    name: "Installer",
-    monthlyCents: pricing.installerMonthlyCents,
-    blurb: "For independent installers who want to get found.",
-    features: [
-      "A storefront profile that works for you",
-      "Bookings from agents you don't know yet",
-      "Availability, inventory and coverage tools",
-      "A portable reputation — your reviews follow you",
-    ],
-    cta: "Join as an installer",
-  },
-];
+function buildPlans(pricing: Pricing) {
+  return [
+    {
+      name: "Agent",
+      monthlyCents: pricing.agentMonthlyCents,
+      blurb: "For agents and brokerages booking sign work.",
+      features: [
+        "Browse verified local installers",
+        "Photo proof on every completed job",
+        "Order history and receipts per listing",
+        "Saved installers and repeat booking",
+      ],
+      cta: "Join as an agent",
+    },
+    {
+      name: "Installer",
+      monthlyCents: pricing.installerMonthlyCents,
+      blurb: "For independent installers who want to get found.",
+      features: [
+        "A storefront profile that works for you",
+        "Bookings from agents you don't know yet",
+        "Availability, inventory and coverage tools",
+        "A portable reputation — your reviews follow you",
+      ],
+      cta: "Join as an installer",
+    },
+  ];
+}
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  // Settings table when readable (signed-in sessions), config fallback
+  // otherwise — see lib/data.ts getPricing.
+  const pricing = await getPricing();
+  const plans = buildPlans(pricing);
   return (
     <div>
       {/* Hero */}
@@ -113,8 +116,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing — values come from lib/config.ts (mirrors the settings
-          table). PROTOTYPE PRICING, not final. */}
+      {/* Pricing — values come from the settings table when readable,
+          else lib/config.ts (which mirrors it). PROTOTYPE PRICING, not final. */}
       <section className="mx-auto max-w-6xl px-4 pb-16">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -139,7 +142,12 @@ export default function LandingPage() {
               <p className="text-sm text-navy/70">{plan.blurb}</p>
               <p className="mt-4">
                 <span className="text-4xl font-extrabold">
-                  {formatCents(foundingPriceCents(plan.monthlyCents))}
+                  {formatCents(
+                    applyFoundingDiscount(
+                      plan.monthlyCents,
+                      pricing.foundingDiscountPct,
+                    ),
+                  )}
                 </span>
                 <span className="text-navy/60"> /mo founding price</span>{" "}
                 <span className="text-sm text-navy/50 line-through">

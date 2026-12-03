@@ -13,8 +13,11 @@ import DemoBadge from "./DemoBadge";
 
 export default function MarketplaceClient({
   installers,
+  live = false,
 }: {
   installers: SeedInstaller[];
+  /** True when the listings came from Supabase; false = labelled seed data. */
+  live?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [town, setTown] = useState("All towns");
@@ -50,12 +53,13 @@ export default function MarketplaceClient({
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold">Find an installer</h1>
-        <DemoBadge />
+        {!live && <DemoBadge />}
       </div>
       <p className="mt-1 text-sm text-navy/70">
         Verified Orlando-area installers, compared on reviews, photos,
-        inventory and availability. Demo profiles — real installers join at
-        launch.
+        inventory and availability.
+        {!live &&
+          " Demo profiles — real installers join at launch, and signed-in accounts see live listings here."}
       </p>
 
       <div className="mt-5 flex flex-col gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 sm:flex-row sm:flex-wrap sm:items-center">

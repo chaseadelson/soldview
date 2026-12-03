@@ -14,7 +14,7 @@ export default function InstallerCard({
   installer: SeedInstaller;
 }) {
   const installPrice = installer.services.find(
-    (s) => s.service === "installation" && !s.note,
+    (s) => s.service === "installation" && !s.note && s.priceCents != null,
   );
   return (
     <article className="flex flex-col rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
@@ -47,15 +47,22 @@ export default function InstallerCard({
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-navy/70">
         <span className="flex items-center gap-1">
           <Star className="h-4 w-4 text-accent" aria-hidden />
-          {installer.rating.toFixed(1)}
-          {installer.reviewCount > 0 && ` (${installer.reviewCount})`}
+          {installer.reviewCount > 0
+            ? `${installer.rating.toFixed(1)} (${installer.reviewCount})`
+            : "No reviews yet"}
         </span>
-        <span className="flex items-center gap-1">
-          <Timer className="h-4 w-4" aria-hidden /> Responds {installer.responseTime}
-        </span>
-        <span className="flex items-center gap-1">
-          <Clock className="h-4 w-4" aria-hidden /> {installer.onTimePct}% on time
-        </span>
+        {installer.responseTime && (
+          <span className="flex items-center gap-1">
+            <Timer className="h-4 w-4" aria-hidden /> Responds{" "}
+            {installer.responseTime}
+          </span>
+        )}
+        {installer.onTimePct != null && (
+          <span className="flex items-center gap-1">
+            <Clock className="h-4 w-4" aria-hidden /> {installer.onTimePct}% on
+            time
+          </span>
+        )}
       </div>
 
       <p className="mt-3 flex gap-1.5 text-sm text-navy/70">
@@ -63,7 +70,9 @@ export default function InstallerCard({
         Covers {installer.coverageTowns.join(", ")} ·{" "}
         {installer.serviceRadiusMiles} mi radius
       </p>
-      <p className="mt-1 text-sm text-navy/70">{installer.inventorySummary}</p>
+      {installer.inventorySummary && (
+        <p className="mt-1 text-sm text-navy/70">{installer.inventorySummary}</p>
+      )}
 
       <ul className="mt-3 space-y-1 border-t border-navy/5 pt-3 text-sm">
         {installer.services.map((s, i) => (
@@ -76,7 +85,11 @@ export default function InstallerCard({
                 </span>
               )}
             </span>
-            <span className="font-semibold">{formatCents(s.priceCents)}</span>
+            {s.priceCents != null ? (
+              <span className="font-semibold">{formatCents(s.priceCents)}</span>
+            ) : (
+              <span className="text-navy/50">Price on request</span>
+            )}
           </li>
         ))}
       </ul>
@@ -85,7 +98,9 @@ export default function InstallerCard({
         href="/order"
         className="mt-4 rounded-md bg-navy px-4 py-2.5 text-center font-semibold text-white hover:bg-navy-light"
       >
-        {installPrice ? `Book — install ${formatCents(installPrice.priceCents)}` : "Book this installer"}
+        {installPrice?.priceCents != null
+          ? `Book — install ${formatCents(installPrice.priceCents)}`
+          : "Book this installer"}
       </Link>
     </article>
   );

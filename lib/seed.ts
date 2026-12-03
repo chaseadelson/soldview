@@ -16,7 +16,9 @@ import type { JobStatusId, ServiceId } from "./config";
 
 export interface SeedServicePrice {
   service: ServiceId;
-  priceCents: number;
+  /** Null when no price is published (live installer_profiles rows carry
+   *  services but no per-service prices — the card shows "Price on request"). */
+  priceCents: number | null;
   note?: string;
 }
 
@@ -30,10 +32,10 @@ export interface SeedInstaller {
   rating: number;
   reviewCount: number;
   jobsCompleted: number;
-  /** Typical first response, e.g. "~1 hr" */
-  responseTime: string;
-  /** 0–100 */
-  onTimePct: number;
+  /** Typical first response, e.g. "~1 hr". Null = not known yet (live rows). */
+  responseTime: string | null;
+  /** 0–100. Null = not computed yet (live rows) — the card hides it. */
+  onTimePct: number | null;
   serviceRadiusMiles: number;
   availableThisWeek: boolean;
   services: SeedServicePrice[];

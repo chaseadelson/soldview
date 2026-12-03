@@ -40,8 +40,15 @@ plan and redesign spec in Business HQ
   Supabase SQL Editor — it adds the trigger that creates the `profiles`
   row (plus agent/installer stub) on every signup. Until it is applied,
   new accounts have no profile and login falls back to metadata role.
-- Live data: marketplace/dashboards render seed data; swapping them to
-  Supabase queries is the next build step.
+- Live data (wired 2026-12-03, `lib/data.ts`): with Supabase configured,
+  the marketplace reads installer_profiles + profiles + review aggregates,
+  the dashboards read the signed-in user's own jobs/profile/assets (admin:
+  platform aggregates), and pricing reads the `settings` table — each with
+  the config/seed fallback when a read returns nothing. Because the draft
+  RLS is authenticated-only, anonymous visitors still see the labelled seed
+  marketplace, and live dashboards show honest empty states ("No jobs
+  yet") instead of demo numbers. Still seed-driven: the /order flow's
+  installer picker.
 - Payments: `lib/stripe.ts` contains TODO-marked stubs only. Stripe Billing
   + Connect turn on only after Chase creates a Stripe account and approves
   it — Hubert will walk him through it. No real keys exist anywhere in
