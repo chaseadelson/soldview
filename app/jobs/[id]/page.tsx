@@ -7,6 +7,7 @@ import ReviewForm from "@/components/ReviewForm";
 import { roleHome } from "@/lib/auth";
 import { formatCents, platformConfig, type JobStatusId } from "@/lib/config";
 import { getJobDetail, type JobDetail } from "@/lib/data";
+import { photoSlotFor } from "@/lib/photoSlot";
 import {
   createServerClient,
   isSupabaseConfigured,
@@ -27,7 +28,7 @@ function formatDateTime(iso: string): string {
   });
 }
 
-const TERMINAL: JobStatusId[] = ["completed", "cancelled", "disputed"];
+const NO_UPLOAD: JobStatusId[] = ["completed", "cancelled", "disputed"];
 
 /**
  * /jobs/[id] — one job, end to end (spec §6 + §9): details, parties,
@@ -70,8 +71,12 @@ export default async function JobPage({
     job.viewer.role === "installer" &&
     !job.installerId &&
     (job.status === "requested" || job.status === "awaiting_acceptance");
-  const canUpload =
-    job.isInstaller && !TERMINAL.includes(job.status);
+  const canUpload = job.isInstaller && !NO_UPLOAD.includes(job.status);
+  const slot = photoSlotFor(job.service);
+  const photoReady = Boolean(
+    slot.kind === "before" ? job.beforePhotoPath : job.afterPhotoPath,
+  );
+  const aiConfigured = Boolean(process.env.OPENAI_API_KEY);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -135,11 +140,16 @@ export default async function JobPage({
       <div className="mt-4 space-y-4">
         <JobPhotos
           jobId={job.id}
+          service={job.service}
+          status={job.status}
           beforePath={job.beforePhotoPath}
           afterPath={job.afterPhotoPath}
           beforeUrl={job.beforePhotoUrl}
           afterUrl={job.afterPhotoUrl}
           canUpload={canUpload}
+          photoAiVerdict={job.photoAiVerdict}
+          photoAiNote={job.photoAiNote}
+          aiConfigured={aiConfigured}
         />
 
         <JobActions
@@ -149,6 +159,7 @@ export default async function JobPage({
           isInstaller={job.isInstaller}
           canClaim={canClaim}
           isAdmin={job.isAdmin}
+          photoReady={photoReady}
         />
 
         {job.status === "completed" && <Receipt job={job} />}
@@ -240,7 +251,7 @@ function Receipt({ job }: { job: JobDetail }) {
   const submitted = at("awaiting_photo_confirmation");
   const completed = at("completed");
   if (accepted) rows.push(["Accepted", formatDateTime(accepted)]);
-  if (submitted) rows.push(["Submitted for confirmation", formatDateTime(submitted)]);
+  if (submitted) rows.push(["Photo submitted", formatDateTime(submitted)]);
   if (completed) rows.push(["Completed", formatDateTime(completed)]);
   if (job.beforePhotoPath) rows.push(["Before photo", "On file"]);
   if (job.afterPhotoPath) rows.push(["After photo", "On file"]);
@@ -249,8 +260,8 @@ function Receipt({ job }: { job: JobDetail }) {
     <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
       <h2 className="font-bold">Proof of service</h2>
       <p className="mt-1 text-sm text-navy/60">
-        Digital receipt — completion was confirmed by the agent against
-        the photo proof above.
+        Digital receipt — the job photo above is the proof of service;
+        uploading it completed the job.
       </p>
       <dl className="mt-4 space-y-2.5 text-sm">
         {rows.map(([k, v]) => (

@@ -475,7 +475,7 @@ export default function OrderFlow({
           type="button"
           disabled={step === 0}
           onClick={() => setStep((s) => Math.max(0, s - 1))}
-          className="inline-flex items-center gap-1 rounded-md border border-navy/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
+          className="inline-flex min-h-12 items-center gap-1 rounded-md border border-navy/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" /> Back
         </button>
@@ -484,7 +484,7 @@ export default function OrderFlow({
             type="button"
             disabled={step === 1 && !address.trim()}
             onClick={() => setStep((s) => Math.min(4, s + 1))}
-            className="inline-flex items-center gap-1 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
+            className="inline-flex min-h-12 items-center gap-1 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
           >
             Continue <ChevronRight className="h-4 w-4" />
           </button>

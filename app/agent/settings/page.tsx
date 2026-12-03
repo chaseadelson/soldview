@@ -1,24 +1,12 @@
-import {
-  ClipboardList,
-  Compass,
-  Home,
-  MessageSquare,
-  User,
-} from "lucide-react";
+
 import AgentSettingsForm from "@/components/AgentSettingsForm";
+import { agentNav as NAV } from "@/lib/nav";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import { requireRole } from "@/lib/auth";
 import { getAgentSettings } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
-const NAV = [
-  { label: "Home", href: "/agent", icon: Home },
-  { label: "Explore", href: "/marketplace", icon: Compass },
-  { label: "Orders", href: "/agent", icon: ClipboardList },
-  { label: "Messages", href: "/agent", icon: MessageSquare },
-  { label: "Account", href: "/agent/settings", icon: User },
-];
 
 /** /agent/settings — agent account basics (name, phone, brokerage…). */
 export default async function AgentSettingsPage() {

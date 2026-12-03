@@ -1,12 +1,9 @@
 import Link from "next/link";
 import {
-  ClipboardList,
-  Compass,
   Home,
-  MessageSquare,
   Plus,
-  User,
 } from "lucide-react";
+import { agentNav as NAV } from "@/lib/nav";
 import DashboardShell, { StatCard } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import { requireRole } from "@/lib/auth";
@@ -15,13 +12,6 @@ import { getAgentDashboard, type AgentDashboardData } from "@/lib/data";
 import { seedJobs } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
-const NAV = [
-  { label: "Home", href: "/agent", icon: Home },
-  { label: "Explore", href: "/marketplace", icon: Compass },
-  { label: "Orders", href: "/agent", icon: ClipboardList },
-  { label: "Messages", href: "/agent", icon: MessageSquare },
-  { label: "Account", href: "/agent/settings", icon: User },
-];
 
 const statusLabel = (id: string) =>
   platformConfig.jobStatuses.find((s) => s.id === id)?.label ?? id;

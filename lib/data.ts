@@ -202,6 +202,21 @@ function todayIso(): string {
   }).format(new Date());
 }
 
+/** Today's date (yyyy-mm-dd, launch-market timezone) for page grouping. */
+export function getMarketTodayIso(): string {
+  return todayIso();
+}
+
+const TERMINAL_JOB_STATUSES: JobStatusId[] = [
+  "completed",
+  "cancelled",
+  "disputed",
+];
+
+export function isTerminalJobStatus(status: JobStatusId): boolean {
+  return TERMINAL_JOB_STATUSES.includes(status);
+}
+
 // ── Marketplace ─────────────────────────────────────────────────────────────
 
 interface InstallerProfileRow {
@@ -551,6 +566,10 @@ export interface JobDetail {
   /** Short-lived signed URLs for display; null when no photo / no bucket. */
   beforePhotoUrl: string | null;
   afterPhotoUrl: string | null;
+  /** AI photo-check result (migration …00005); null until a check ran
+   *  or while that migration is unapplied. Advisory only. */
+  photoAiVerdict: string | null;
+  photoAiNote: string | null;
   createdAt: string;
   agentName: string | null;
   installerName: string | null;
@@ -639,6 +658,19 @@ export async function getJobDetail(jobId: string): Promise<JobDetail | null> {
     signedUrl(job.after_photo_url),
   ]);
 
+  // AI photo-check columns live in migration …00005 — queried apart so
+  // a not-yet-applied migration degrades to "no verdict" instead of
+  // breaking the whole job page.
+  const { data: aiRow } = await supabase
+    .from("jobs")
+    .select("photo_ai_verdict, photo_ai_note")
+    .eq("id", jobId)
+    .maybeSingle();
+  const ai = (aiRow ?? null) as {
+    photo_ai_verdict: string | null;
+    photo_ai_note: string | null;
+  } | null;
+
   const review = ((reviewRows ?? []) as { rating: number; text: string | null }[])[0];
 
   return {
@@ -659,6 +691,8 @@ export async function getJobDetail(jobId: string): Promise<JobDetail | null> {
     afterPhotoPath: job.after_photo_url,
     beforePhotoUrl,
     afterPhotoUrl,
+    photoAiVerdict: ai?.photo_ai_verdict ?? null,
+    photoAiNote: ai?.photo_ai_note ?? null,
     createdAt: job.created_at,
     agentName: names.get(job.agent_id) ?? null,
     installerName: job.installer_id
@@ -864,4 +898,152 @@ export async function getAdminDashboard(): Promise<AdminDashboardData | null> {
     }[],
     pricing,
   };
+}
+
+// ── Installer Jobs / Routes / Inventory pages ───────────────────────────────
+
+export interface InstallerJobsData {
+  /** Jobs assigned to the signed-in installer (all statuses). */
+  assigned: LiveJob[];
+  /** Unassigned jobs on the open board. */
+  open: LiveJob[];
+}
+
+/**
+ * Every job the installer Jobs page needs: their assigned jobs plus
+ * the open board, with agent names as the party labels. Null only in
+ * demo mode / signed out.
+ */
+export async function getInstallerJobs(): Promise<InstallerJobsData | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const [assignedRes, openRes] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(JOB_COLUMNS)
+      .eq("installer_id", userId)
+      .order("scheduled_date", { ascending: true, nullsFirst: false })
+      .limit(100),
+    supabase
+      .from("jobs")
+      .select(JOB_COLUMNS)
+      .is("installer_id", null)
+      .in("status", ["requested", "awaiting_acceptance"])
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+  const assigned = (assignedRes.data ?? []) as JobRow[];
+  const open = (openRes.data ?? []) as JobRow[];
+  const agentNames = await profileNames(supabase, [
+    ...new Set([...assigned, ...open].map((r) => r.agent_id)),
+  ]);
+  const toJob = (r: JobRow) =>
+    toLiveJob(r, agentNames.get(r.agent_id) ?? "Agent");
+  return { assigned: assigned.map(toJob), open: open.map(toJob) };
+}
+
+export interface RouteStop extends LiveJob {
+  zip: string | null;
+}
+
+/**
+ * Assigned jobs that have a scheduled date — the Routes page source.
+ * Cancelled jobs are excluded; everything else (including overdue)
+ * stays so the day plan is honest.
+ */
+export async function getInstallerRouteStops(): Promise<RouteStop[] | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const { data } = await supabase
+    .from("jobs")
+    .select(`${JOB_COLUMNS}, zip`)
+    .eq("installer_id", userId)
+    .not("scheduled_date", "is", null)
+    .neq("status", "cancelled")
+    .order("scheduled_date", { ascending: true })
+    .limit(100);
+  const rows = (data ?? []) as (JobRow & { zip: string | null })[];
+  const agentNames = await profileNames(supabase, [
+    ...new Set(rows.map((r) => r.agent_id)),
+  ]);
+  return rows.map((r) => ({
+    ...toLiveJob(r, agentNames.get(r.agent_id) ?? "Agent"),
+    zip: r.zip,
+  }));
+}
+
+export interface InstallerAsset {
+  id: string;
+  assetId: string;
+  type: string;
+  status: string;
+  storageLocation: string | null;
+  condition: string | null;
+}
+
+/** The signed-in installer's own assets (RLS: owner-only). */
+export async function getInstallerAssets(): Promise<InstallerAsset[] | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const { data } = await supabase
+    .from("assets")
+    .select("id, asset_id, type, status, storage_location, condition")
+    .eq("owner_id", userId)
+    .order("asset_id")
+    .limit(200);
+  return (
+    (data ?? []) as {
+      id: string;
+      asset_id: string;
+      type: string;
+      status: string;
+      storage_location: string | null;
+      condition: string | null;
+    }[]
+  ).map((a) => ({
+    id: a.id,
+    assetId: a.asset_id,
+    type: a.type,
+    status: a.status,
+    storageLocation: a.storage_location,
+    condition: a.condition,
+  }));
+}
+
+// ── Agent Orders page ───────────────────────────────────────────────────────
+
+/** All of the signed-in agent's jobs (the Orders page), newest first. */
+export async function getAgentJobs(): Promise<LiveJob[] | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const { data } = await supabase
+    .from("jobs")
+    .select(JOB_COLUMNS)
+    .eq("agent_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  const rows = (data ?? []) as JobRow[];
+  const businessNames = await installerBusinessNames(supabase, [
+    ...new Set(rows.map((r) => r.installer_id).filter((x): x is string => !!x)),
+  ]);
+  return rows.map((r) =>
+    toLiveJob(
+      r,
+      r.installer_id
+        ? (businessNames.get(r.installer_id) ?? "Installer")
+        : "Open board — awaiting an installer",
+    ),
+  );
 }

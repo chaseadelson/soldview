@@ -11,11 +11,26 @@ export const metadata: Metadata = {
   title: `${platformConfig.brand.name} — ${platformConfig.brand.tagline}`,
   description:
     "The marketplace for real-estate sign installation. Agents find verified local installers, book in minutes, and get photo proof on every job.",
+  // Installable web app (see app/manifest.ts): home-screen name + icon
+  // on iOS, standalone window, no browser chrome in the field.
+  appleWebApp: {
+    capable: true,
+    title: "Soldview",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Cover the notch so the standalone app uses the full iPhone screen;
+  // themeColor tints the browser/status chrome navy.
+  viewportFit: "cover",
+  themeColor: platformConfig.brand.primary,
 };
 
 export default function RootLayout({

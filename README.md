@@ -63,6 +63,22 @@ plan and redesign spec in Business HQ
      lifecycle function. Until it is applied, lifecycle action buttons
      report that the step is pending; job creation and photo uploads
      already work under the draft policies.
+- Field-flow update (built 2026-12-03, from Chase's field feedback):
+  the app is installable (PWA manifest + brand icons, standalone on
+  iOS); the installer flow is **Accept → En route → job photo →
+  complete** — one photo per job (installations ask only for the
+  "Before photo", removals only the "After photo"), and uploading it
+  finishes the job via `advance_job()`; the agent keeps live status,
+  the photo, and Report-a-problem. An advisory AI photo check
+  (`app/api/photo-check`, vision model) runs when `OPENAI_API_KEY` is
+  set and shows a badge on the job — it never gates completion.
+  Dashboard nav is fully real: /installer/jobs, /installer/routes
+  (day plan with Apple Maps links), /installer/inventory (asset CRUD
+  + movement history), /agent/orders. ONE MANUAL STEP REMAINS —
+  Chase pastes `supabase/migrations/20261202000005_photo_completion.sql`
+  into the SQL Editor (photo-completion transitions + photo_ai_*
+  columns); until then, lifecycle buttons work as before but photo
+  completion reports the step as pending.
 - Payments: `lib/stripe.ts` contains TODO-marked stubs only. Stripe Billing
   + Connect turn on only after Chase creates a Stripe account and approves
   it — Hubert will walk him through it. No real keys exist anywhere in

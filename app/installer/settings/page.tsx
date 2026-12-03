@@ -1,10 +1,5 @@
-import {
-  Boxes,
-  ClipboardList,
-  Home,
-  Map,
-  User,
-} from "lucide-react";
+
+import { installerNav as NAV } from "@/lib/nav";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import InstallerSettingsForm from "@/components/InstallerSettingsForm";
@@ -12,13 +7,6 @@ import { requireRole } from "@/lib/auth";
 import { getInstallerSettings } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
-const NAV = [
-  { label: "Home", href: "/installer", icon: Home },
-  { label: "Jobs", href: "/installer", icon: ClipboardList },
-  { label: "Routes", href: "/installer", icon: Map },
-  { label: "Inventory", href: "/installer", icon: Boxes },
-  { label: "Account", href: "/installer/settings", icon: User },
-];
 
 /**
  * /installer/settings — storefront + account editing. Writes land on

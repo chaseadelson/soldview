@@ -1,14 +1,11 @@
 import Link from "next/link";
 import {
-  Boxes,
   CalendarDays,
-  ClipboardList,
   Home,
-  Map,
   Star,
-  User,
 } from "lucide-react";
 import AvailabilityToggle from "@/components/AvailabilityToggle";
+import { installerNav as NAV } from "@/lib/nav";
 import DashboardShell, { StatCard } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import { requireRole } from "@/lib/auth";
@@ -17,13 +14,6 @@ import { getInstallerDashboard, type InstallerDashboardData, type LiveJob } from
 import { seedAssets, seedJobs } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
-const NAV = [
-  { label: "Home", href: "/installer", icon: Home },
-  { label: "Jobs", href: "/installer", icon: ClipboardList },
-  { label: "Routes", href: "/installer", icon: Map },
-  { label: "Inventory", href: "/installer", icon: Boxes },
-  { label: "Account", href: "/installer/settings", icon: User },
-];
 
 const statusLabel = (id: string) =>
   platformConfig.jobStatuses.find((s) => s.id === id)?.label ?? id;
@@ -50,9 +40,9 @@ function JobRow({ job, showPrice }: { job: LiveJob; showPrice?: boolean }) {
     <li>
       <Link
         href={`/jobs/${job.id}`}
-        className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
+        className="flex items-start justify-between gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
       >
-        <div>
+        <div className="min-w-0">
           <p className="font-semibold">
             {job.address}
             {showPrice && job.priceCents != null
@@ -64,7 +54,7 @@ function JobRow({ job, showPrice }: { job: LiveJob; showPrice?: boolean }) {
             {job.partyLabel ? ` · ${job.partyLabel}` : ""}
           </p>
         </div>
-        <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+        <span className="shrink-0 rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
           {statusLabel(job.status)}
         </span>
       </Link>
