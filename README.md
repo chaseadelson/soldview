@@ -1,6 +1,6 @@
-# TARESIC — We Post. You Sell.
+# SOLDVIEW — We Post. You Sell.
 
-The production codebase for the Taresic platform: a two-sided marketplace
+The production codebase for the Soldview platform: a two-sided marketplace
 for real-estate sign work. Agents browse verified local installers (reviews,
 job photos, inventory, services, availability), post jobs, and get photo
 confirmation on every completion. Installers build a portable storefront
@@ -53,8 +53,8 @@ plan and redesign spec in Business HQ
   + Connect turn on only after Chase creates a Stripe account and approves
   it — Hubert will walk him through it. No real keys exist anywhere in
   this repo.
-- Photo upload (Taresic Track), messaging, maps (Taresic Live), QR asset
-  scanning, route optimization, Taresic Business, Taresic Intelligence —
+- Photo upload (Soldview Track), messaging, maps (Soldview Live), QR asset
+  scanning, route optimization, Soldview Business, Soldview Intelligence —
   Phase 2 later steps and Phases 3–4, per the spec.
 
 ## Architecture
@@ -67,7 +67,7 @@ components/     Header, DemoBanner/Badge, AuthForm, InstallerCard,
 lib/
   config.ts     Pricing, coverage, services, statuses — mirrors the
                 `settings` table; single source of truth for the UI
-  seed.ts       Demo data (installer #1 = Chase / Taresic, real facts;
+  seed.ts       Demo data (installer #1 = Chase / Soldview, real facts;
                 installers 2–5 are fictional demo profiles)
   supabase/     Browser + server clients (env-driven, demo-mode safe)
   stripe.ts     Stubbed Billing/Connect functions — NOT connected

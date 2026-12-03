@@ -137,7 +137,7 @@ function LiveAdminDashboard({ data }: { data: AdminDashboardData }) {
   const { pricing } = data;
   return (
     <DashboardShell
-      title="Taresic Admin"
+      title="Soldview Admin"
       subtitle="Marketplace operations, approvals and expansion — Orlando first."
       nav={NAV}
       active="Home"
@@ -215,7 +215,7 @@ function DemoAdminDashboard() {
   const { pricing } = platformConfig;
   return (
     <DashboardShell
-      title="Taresic Admin"
+      title="Soldview Admin"
       subtitle="Marketplace operations, approvals and expansion — Orlando first."
       nav={NAV}
       active="Home"

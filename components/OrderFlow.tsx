@@ -188,7 +188,7 @@ export default function OrderFlow() {
           <div>
             <h2 className="font-semibold">Equipment for this job</h2>
             <p className="mt-1 text-sm text-navy/60">
-              Drawn from the installer&apos;s tracked inventory (Taresic
+              Drawn from the installer&apos;s tracked inventory (Soldview
               Inventory) in production — assets get reserved against the job.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -225,7 +225,7 @@ export default function OrderFlow() {
             <h2 className="font-semibold">Choose an installer</h2>
             <p className="mt-1 text-sm text-navy/60">
               Or post to the open board and let available installers claim it.
-              (Smart matching from Taresic Intelligence ranks this list in a
+              (Smart matching from Soldview Intelligence ranks this list in a
               later phase.)
             </p>
             <div className="mt-4 space-y-3">

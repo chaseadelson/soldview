@@ -49,8 +49,16 @@ export default async function LandingPage() {
   return (
     <div>
       {/* Hero */}
-      <section className="bg-navy text-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+      <section className="overflow-hidden bg-navy text-white">
+        {/* Masthead watermark — echoes the auth screens' Big Type
+            treatment, kept quiet so the headline still leads. */}
+        <p
+          aria-hidden
+          className="select-none whitespace-nowrap px-2 pt-8 text-center text-[clamp(4.5rem,15vw,10.5rem)] font-extrabold leading-[0.82] tracking-[-0.02em] text-white/10"
+        >
+          {platformConfig.brand.name}
+        </p>
+        <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:pb-24">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">
             Your real estate signage network
           </p>
@@ -58,7 +66,7 @@ export default async function LandingPage() {
             We Post. <span className="text-accent">You Sell.</span>
           </h1>
           <p className="mt-4 max-w-xl text-lg text-white/80">
-            Taresic is the marketplace for real-estate sign work. Agents find
+            Soldview is the marketplace for real-estate sign work. Agents find
             verified local installers, book in minutes, and get photo proof
             when the job is done. Installers get found — and get booked.
           </p>

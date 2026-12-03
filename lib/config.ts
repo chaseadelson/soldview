@@ -13,7 +13,7 @@
 
 export const platformConfig = {
   brand: {
-    name: "TARESIC",
+    name: "SOLDVIEW",
     tagline: "We Post. You Sell.",
     primary: "#192633", // navy
     accent: "#DA693D", // burnt orange

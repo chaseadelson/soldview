@@ -207,7 +207,7 @@ function DemoAgentDashboard() {
       </section>
 
       <p className="mt-6 rounded-lg bg-card p-4 text-sm text-navy/60 ring-1 ring-navy/5">
-        Coming with the live build: your interactive property map (Taresic
+        Coming with the live build: your interactive property map (Soldview
         Live), in-app messages, notifications, and your real sign inventory.
       </p>
     </DashboardShell>

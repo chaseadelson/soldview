@@ -46,7 +46,7 @@ export const seedInstallers: SeedInstaller[] = [
   {
     id: "installer-chase-adelson",
     ownerName: "Chase Adelson",
-    businessName: "Taresic",
+    businessName: "Soldview",
     baseTown: "Winter Garden",
     coverageTowns: [
       "Winter Garden",
@@ -178,7 +178,7 @@ export const seedJobs: SeedJob[] = [
     status: "scheduled",
     scheduledDate: "Tomorrow",
     priceCents: 7500,
-    installerBusiness: "Taresic",
+    installerBusiness: "Soldview",
   },
   {
     id: "job-demo-2",
@@ -188,7 +188,7 @@ export const seedJobs: SeedJob[] = [
     status: "awaiting_acceptance",
     scheduledDate: "Fri",
     priceCents: 4500,
-    installerBusiness: "Taresic",
+    installerBusiness: "Soldview",
   },
   {
     id: "job-demo-3",
@@ -198,7 +198,7 @@ export const seedJobs: SeedJob[] = [
     status: "completed",
     scheduledDate: "Yesterday",
     priceCents: 6500,
-    installerBusiness: "Taresic",
+    installerBusiness: "Soldview",
   },
 ];
 

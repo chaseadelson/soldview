@@ -205,7 +205,7 @@ function LiveInstallerDashboard({ data }: { data: InstallerDashboardData }) {
 function DemoInstallerDashboard() {
   return (
     <DashboardShell
-      title="Installer — Taresic"
+      title="Installer — Soldview"
       subtitle="Today's jobs, your week, and your storefront at a glance."
       nav={NAV}
       active="Home"

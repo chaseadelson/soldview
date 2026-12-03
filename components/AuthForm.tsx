@@ -98,13 +98,13 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   const inputCls =
-    "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+    "w-full rounded-none border-0 border-b border-navy/25 bg-transparent px-0 py-2.5 text-base text-navy outline-none transition-colors placeholder:text-navy/35 focus:border-navy";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-7">
       {!configured && (
-        <div className="flex gap-2 rounded-md bg-accent/10 p-3 text-sm text-navy ring-1 ring-accent/30">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+        <div className="flex gap-2 border border-navy/15 bg-navy/[0.04] p-3.5 text-sm text-navy">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-navy/50" aria-hidden />
           <p>
             <strong>Demo mode</strong> — connect Supabase to enable accounts.
             Add your project keys to <code>.env.local</code> (see{" "}
@@ -116,7 +116,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       {mode === "signup" && (
         <>
           <div>
-            <label className="mb-1 block text-sm font-medium" htmlFor="name">
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="name">
               Full name
             </label>
             <input
@@ -129,17 +129,17 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             />
           </div>
           <div>
-            <span className="mb-1 block text-sm font-medium">I am a…</span>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55">I am a…</span>
             <div className="grid grid-cols-2 gap-2">
               {(["agent", "installer"] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setRole(r)}
-                  className={`rounded-md border px-3 py-2.5 text-sm font-semibold capitalize ${
+                  className={`border-b-2 bg-transparent px-1 py-2.5 text-left text-sm font-semibold capitalize transition-colors ${
                     role === r
-                      ? "border-accent bg-accent/10 text-accent-dark"
-                      : "border-navy/15 text-navy/70"
+                      ? "border-navy text-navy"
+                      : "border-navy/15 text-navy/45 hover:text-navy/70"
                   }`}
                 >
                   {r}
@@ -148,8 +148,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium" htmlFor="phone">
-              Phone <span className="font-normal text-navy/50">(optional)</span>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="phone">
+              Phone <span className="font-normal normal-case tracking-normal text-navy/45">(optional)</span>
             </label>
             <input
               id="phone"
@@ -164,7 +164,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       )}
 
       <div>
-        <label className="mb-1 block text-sm font-medium" htmlFor="email">
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="email">
           Email
         </label>
         <input
@@ -178,7 +178,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium" htmlFor="password">
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="password">
           Password
         </label>
         <input
@@ -195,13 +195,13 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark disabled:opacity-60"
+        className="w-full bg-navy px-4 py-3.5 font-semibold text-white transition-colors hover:bg-navy-light disabled:opacity-60"
       >
         {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in"}
       </button>
 
       {message && (
-        <p className="rounded-md bg-cream p-3 text-sm text-navy ring-1 ring-navy/10">
+        <p className="border-l-2 border-navy bg-navy/[0.04] p-3.5 text-sm text-navy">
           {message}
         </p>
       )}
