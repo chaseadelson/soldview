@@ -1,0 +1,172 @@
+import Link from "next/link";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Camera,
+  MapPin,
+  Search,
+  Star,
+} from "lucide-react";
+import {
+  formatCents,
+  foundingPriceCents,
+  platformConfig,
+} from "@/lib/config";
+
+const { pricing, coverage } = platformConfig;
+
+const plans = [
+  {
+    name: "Agent",
+    monthlyCents: pricing.agentMonthlyCents,
+    blurb: "For agents and brokerages booking sign work.",
+    features: [
+      "Browse verified local installers",
+      "Photo proof on every completed job",
+      "Order history and receipts per listing",
+      "Saved installers and repeat booking",
+    ],
+    cta: "Join as an agent",
+  },
+  {
+    name: "Installer",
+    monthlyCents: pricing.installerMonthlyCents,
+    blurb: "For independent installers who want to get found.",
+    features: [
+      "A storefront profile that works for you",
+      "Bookings from agents you don't know yet",
+      "Availability, inventory and coverage tools",
+      "A portable reputation — your reviews follow you",
+    ],
+    cta: "Join as an installer",
+  },
+];
+
+export default function LandingPage() {
+  return (
+    <div>
+      {/* Hero */}
+      <section className="bg-navy text-white">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">
+            Your real estate signage network
+          </p>
+          <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">
+            We Post. <span className="text-accent">You Sell.</span>
+          </h1>
+          <p className="mt-4 max-w-xl text-lg text-white/80">
+            Taresic is the marketplace for real-estate sign work. Agents find
+            verified local installers, book in minutes, and get photo proof
+            when the job is done. Installers get found — and get booked.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/order"
+              className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 font-semibold text-white hover:bg-accent-dark"
+            >
+              Book an installation <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-2 rounded-md border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
+            >
+              <Search className="h-4 w-4" /> Find an installer
+            </Link>
+          </div>
+          <p className="mt-6 flex items-center gap-1.5 text-sm text-white/60">
+            <MapPin className="h-4 w-4" /> Launching in {coverage.launchMarket} —{" "}
+            {coverage.coreTowns.join(", ")}
+          </p>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className="mx-auto max-w-6xl px-4 py-14">
+        <h2 className="text-2xl font-bold">How it works</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              icon: Search,
+              title: "Find your installer",
+              text: "Compare local installers by reviews, job photos, inventory, price and live availability — not by who picks up the phone.",
+            },
+            {
+              icon: BadgeCheck,
+              title: "Book in five steps",
+              text: "Service, property, equipment, installer, done. Your installer accepts and you watch the status move in real time.",
+            },
+            {
+              icon: Camera,
+              title: "Photo proof, every time",
+              text: "Every job closes with timestamped before-and-after photos and a digital proof-of-service receipt. No chasing, no guessing.",
+            },
+          ].map((s) => (
+            <div
+              key={s.title}
+              className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5"
+            >
+              <s.icon className="h-6 w-6 text-accent" aria-hidden />
+              <h3 className="mt-3 font-semibold">{s.title}</h3>
+              <p className="mt-1 text-sm text-navy/70">{s.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing — values come from lib/config.ts (mirrors the settings
+          table). PROTOTYPE PRICING, not final. */}
+      <section className="mx-auto max-w-6xl px-4 pb-16">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold">Simple subscriptions</h2>
+            <p className="mt-1 text-sm text-navy/70">
+              Both sides subscribe. {formatCents(pricing.perJobFeeCents)} per-job
+              fee at launch — the subscription has to earn its keep.
+              Founding members save {pricing.foundingDiscountPct}% at launch.
+            </p>
+          </div>
+          <span className="hidden shrink-0 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-dark sm:block">
+            Prototype pricing — not final
+          </span>
+        </div>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {plans.map((plan) => (
+            <div
+              key={plan.name}
+              className="rounded-xl bg-card p-6 shadow-sm ring-1 ring-navy/5"
+            >
+              <h3 className="text-lg font-bold">{plan.name}</h3>
+              <p className="text-sm text-navy/70">{plan.blurb}</p>
+              <p className="mt-4">
+                <span className="text-4xl font-extrabold">
+                  {formatCents(foundingPriceCents(plan.monthlyCents))}
+                </span>
+                <span className="text-navy/60"> /mo founding price</span>{" "}
+                <span className="text-sm text-navy/50 line-through">
+                  {formatCents(plan.monthlyCents)}
+                </span>
+              </p>
+              <ul className="mt-4 space-y-2 text-sm">
+                {plan.features.map((f) => (
+                  <li key={f} className="flex gap-2">
+                    <Star
+                      className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                      aria-hidden
+                    />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/signup"
+                className="mt-6 inline-block rounded-md bg-navy px-4 py-2.5 font-semibold text-white hover:bg-navy-light"
+              >
+                {plan.cta}
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

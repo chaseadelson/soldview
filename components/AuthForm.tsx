@@ -1,0 +1,210 @@
+"use client";
+
+/**
+ * Auth form used by /login and /signup.
+ *
+ * DEMO MODE: when Supabase env vars are unset, `getBrowserClient()` returns
+ * null and the form shows a clear notice instead of pretending to sign
+ * anyone in. When Supabase is connected, this performs real email/password
+ * auth:
+ *  - Signup passes name, role and (optional) phone as user metadata
+ *    (`options.data`); the `handle_new_user` database trigger (migration
+ *    20261202000002) copies them into `profiles` + the role stub table.
+ *    The role picker only offers agent/installer — admin can never be
+ *    self-assigned, here or in the trigger.
+ *  - Login looks up the new session's `profiles.role` and routes the
+ *    user to their dashboard: agent → /agent, installer → /installer,
+ *    admin → /admin.
+ */
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { getBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isUserRole, roleHome } from "@/lib/roles";
+import { Info } from "lucide-react";
+
+export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const configured = isSupabaseConfigured();
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [role, setRole] = useState<"agent" | "installer">("agent");
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const supabase = getBrowserClient();
+    if (!supabase) {
+      setMessage(
+        "Demo mode — accounts are disabled until Supabase is connected. See the README's setup steps.",
+      );
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      if (mode === "signup") {
+        // Metadata is what the handle_new_user trigger reads to build
+        // the profiles row — role here can only be agent/installer.
+        const metadata: Record<string, string> = { name, role };
+        if (phone.trim()) metadata.phone = phone.trim();
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: metadata },
+        });
+        if (error) throw error;
+        setMessage("Account created — check your email to confirm, then log in.");
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+
+        // Route to the dashboard that matches the profile role.
+        let destination: string | null = null;
+        if (data.user) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (isUserRole(profile?.role)) {
+            destination = roleHome[profile.role];
+          } else if (isUserRole(data.user.user_metadata?.role)) {
+            // Fallback for accounts whose profiles row doesn't exist
+            // yet (e.g. created before the signup trigger was applied).
+            destination = roleHome[data.user.user_metadata.role];
+          }
+        }
+        if (destination) {
+          router.push(destination);
+          router.refresh();
+          return;
+        }
+        setMessage(
+          "Signed in — but this account has no profile yet, so there's no dashboard to open. If you just signed up, confirm your email first; otherwise contact support.",
+        );
+      }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputCls =
+    "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      {!configured && (
+        <div className="flex gap-2 rounded-md bg-accent/10 p-3 text-sm text-navy ring-1 ring-accent/30">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+          <p>
+            <strong>Demo mode</strong> — connect Supabase to enable accounts.
+            Add your project keys to <code>.env.local</code> (see{" "}
+            <code>.env.example</code>) and this form goes live.
+          </p>
+        </div>
+      )}
+
+      {mode === "signup" && (
+        <>
+          <div>
+            <label className="mb-1 block text-sm font-medium" htmlFor="name">
+              Full name
+            </label>
+            <input
+              id="name"
+              className={inputCls}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoComplete="name"
+            />
+          </div>
+          <div>
+            <span className="mb-1 block text-sm font-medium">I am a…</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(["agent", "installer"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className={`rounded-md border px-3 py-2.5 text-sm font-semibold capitalize ${
+                    role === r
+                      ? "border-accent bg-accent/10 text-accent-dark"
+                      : "border-navy/15 text-navy/70"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium" htmlFor="phone">
+              Phone <span className="font-normal text-navy/50">(optional)</span>
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              className={inputCls}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete="tel"
+            />
+          </div>
+        </>
+      )}
+
+      <div>
+        <label className="mb-1 block text-sm font-medium" htmlFor="email">
+          Email
+        </label>
+        <input
+          id="email"
+          type="email"
+          className={inputCls}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          autoComplete="email"
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm font-medium" htmlFor="password">
+          Password
+        </label>
+        <input
+          id="password"
+          type="password"
+          className={inputCls}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark disabled:opacity-60"
+      >
+        {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in"}
+      </button>
+
+      {message && (
+        <p className="rounded-md bg-cream p-3 text-sm text-navy ring-1 ring-navy/10">
+          {message}
+        </p>
+      )}
+    </form>
+  );
+}

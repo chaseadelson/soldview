@@ -1,0 +1,113 @@
+# TARESIC — We Post. You Sell.
+
+The production codebase for the Taresic platform: a two-sided marketplace
+for real-estate sign work. Agents browse verified local installers (reviews,
+job photos, inventory, services, availability), post jobs, and get photo
+confirmation on every completion. Installers build a portable storefront
+profile and get booked. Both sides subscribe — agents $29/mo, installers
+$49/mo (**prototype pricing, not final** — see `lib/config.ts`).
+
+This repo is **Phase 2, step 1: the production foundation**. It grows out of
+the clickable prototype (Muse Space `taresic-platform`) and follows the
+plan and redesign spec in Business HQ
+(`taresic-platform-plan.md`, `taresic-platform-redesign-spec-2026-12-02.md`).
+
+## STATUS — what's real vs not yet
+
+**Real today**
+- Next.js (App Router) + TypeScript + Tailwind scaffold; `npm run build` passes.
+- Brand system: navy `#192633`, accent `#DA693D`, background `#F5F4F0`, Inter.
+- Full database schema as a Supabase migration (profiles, installer/agent
+  profiles, jobs with the 11-state lifecycle, job timeline events, assets +
+  movements, reviews, subscriptions, settings, feature flags) with draft
+  row-level-security policies.
+- Pages: landing with config-driven pricing, `/login`, `/signup`,
+  `/marketplace`, `/order` (5-step guided flow), and `/agent`, `/installer`,
+  `/admin` dashboard shells with the spec's navigation.
+- Demo mode: with no Supabase keys set, the app runs on clearly-labeled seed
+  data (`lib/seed.ts`) and says so in a site-wide banner.
+- Supabase client/server helpers (`lib/supabase/`) that read keys from env
+  and degrade gracefully when unset.
+
+**Not yet (by design — later steps)**
+- Live auth (wired 2026-12-02): the Supabase project is live and the app
+  is connected. Middleware refreshes the auth session on every request
+  (`middleware.ts` + `lib/supabase/middleware.ts`); login routes each
+  user to their role dashboard (agent/installer/admin, guarded by
+  `lib/auth.ts`); signup passes name/role/phone as auth metadata.
+  ONE MANUAL STEP REMAINS: apply
+  `supabase/migrations/20261202000002_profiles_on_signup.sql` in the
+  Supabase SQL Editor — it adds the trigger that creates the `profiles`
+  row (plus agent/installer stub) on every signup. Until it is applied,
+  new accounts have no profile and login falls back to metadata role.
+- Live data: marketplace/dashboards render seed data; swapping them to
+  Supabase queries is the next build step.
+- Payments: `lib/stripe.ts` contains TODO-marked stubs only. Stripe Billing
+  + Connect turn on only after Chase creates a Stripe account and approves
+  it — Hubert will walk him through it. No real keys exist anywhere in
+  this repo.
+- Photo upload (Taresic Track), messaging, maps (Taresic Live), QR asset
+  scanning, route optimization, Taresic Business, Taresic Intelligence —
+  Phase 2 later steps and Phases 3–4, per the spec.
+
+## Architecture
+
+```
+app/            Routes (App Router): /, /login, /signup, /marketplace,
+                /order, /agent, /installer, /admin
+components/     Header, DemoBanner/Badge, AuthForm, InstallerCard,
+                MarketplaceClient, OrderFlow, DashboardShell
+lib/
+  config.ts     Pricing, coverage, services, statuses — mirrors the
+                `settings` table; single source of truth for the UI
+  seed.ts       Demo data (installer #1 = Chase / Taresic, real facts;
+                installers 2–5 are fictional demo profiles)
+  supabase/     Browser + server clients (env-driven, demo-mode safe)
+  stripe.ts     Stubbed Billing/Connect functions — NOT connected
+supabase/
+  migrations/   SQL schema + settings/feature-flag seeds + draft RLS
+```
+
+Stack (per spec §15): Next.js + TypeScript, Supabase (PostgreSQL, Auth,
+Storage, Realtime), Tailwind, Lucide. Planned: Stripe Billing/Connect,
+Google Maps, Resend, Sentry, Vercel hosting.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev        # http://localhost:3000 — demo mode out of the box
+npm run build      # production build check
+```
+
+## Chase's setup steps (when ready — free tiers)
+
+1. **Supabase (database + accounts)**
+   - Create a free project at supabase.com.
+   - Run the migration: Supabase dashboard → SQL Editor → paste
+     `supabase/migrations/20261202000001_initial_schema.sql` → Run
+     (or `supabase db push` with the CLI).
+   - Copy `.env.example` to `.env.local` and fill in
+     `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
+     `SUPABASE_SERVICE_ROLE_KEY` from Project Settings → API.
+   - Restart `npm run dev` — the demo banner disappears and signup/login
+     go live.
+2. **Deploy (Vercel)**
+   - Import this repo in Vercel, add the same env vars, deploy. Every push
+     redeploys.
+3. **Stripe (later — do this one with Hubert)**
+   - Create the Stripe account under your own name/business, complete
+     identity verification, then connect Billing + Connect with Hubert
+     walking through it step by step. Do not paste Stripe keys anywhere
+     until that session.
+
+## Decisions still open (they shape later steps)
+
+- Coverage: core 7 only, or core 7 + DeLand / Orange City?
+- Your actual UpSignDown monthly bill — it sets the pricing ceiling.
+- Pricing: $49 installer as seed-only (rising toward $79 later) vs flat.
+- Which 2–3 Orlando installers you'd vouch for as first recruits.
+
+Launch rule from the plan: Orlando only, Chase is installer #1, and the
+bar before inviting other installers is **10 platform jobs with photo
+proof and 5+ reviews**.
