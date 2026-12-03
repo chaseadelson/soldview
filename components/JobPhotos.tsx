@@ -15,6 +15,15 @@
  * then fires the advisory AI photo check fire-and-forget. Photos live
  * in the PRIVATE `job-photos` bucket under jobs/<job_id>/… and render
  * via signed URLs. GPS alone is never proof — the photo is.
+ *
+ * Two presentations:
+ *   variant="stage"   — run mode Stage 3: a large dashed capture area
+ *                       with a camera medallion; the whole area is the
+ *                       button and it opens the camera directly. The
+ *                       page only renders this once the job is at the
+ *                       property (arrived onward) — never before.
+ *   variant="display" — watch mode: the photo (or a quiet placeholder)
+ *                       with the AI badge, no card chrome.
  */
 
 import { useRef, useState } from "react";
@@ -101,6 +110,7 @@ export default function JobPhotos({
   photoAiVerdict,
   photoAiNote,
   aiConfigured,
+  variant = "display",
 }: {
   jobId: string;
   service: ServiceId;
@@ -115,6 +125,7 @@ export default function JobPhotos({
   photoAiNote: string | null;
   /** Server-known: OPENAI_API_KEY present (badge wording only). */
   aiConfigured: boolean;
+  variant?: "stage" | "display";
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +136,7 @@ export default function JobPhotos({
   const path = slot.kind === "before" ? beforePath : afterPath;
   const url = slot.kind === "before" ? beforeUrl : afterUrl;
   const willComplete = canUpload && COMPLETABLE.includes(status);
+  const stage = variant === "stage";
 
   async function onFile(file: File) {
     const supabase = getBrowserClient();
@@ -187,78 +199,125 @@ export default function JobPhotos({
     router.refresh();
   }
 
-  return (
-    <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
-      <h2 className="font-bold">Photo proof</h2>
-      <p className="mt-1 text-sm text-navy/60">
-        {service === "installation"
-          ? "One before photo is the proof for this install — uploading it finishes the job."
-          : service === "removal"
-            ? "One after photo is the proof for this removal — uploading it finishes the job."
-            : "One job photo is the proof — uploading it finishes the job."}
-      </p>
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/*"
+      {...(stage ? { capture: "environment" as const } : {})}
+      className="hidden"
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) void onFile(f);
+        e.target.value = "";
+      }}
+    />
+  );
 
-      <div className="mt-4">
-        <p className="text-sm font-semibold">{slot.label}</p>
+  const errorBox = error ? (
+    <p className="mt-3 rounded-2xl bg-accent/10 p-3.5 text-sm font-medium text-accent-dark ring-1 ring-accent/30">
+      {error}
+    </p>
+  ) : null;
+
+  if (stage) {
+    return (
+      <div>
+        {fileInput}
         {url ? (
-          // Signed storage URL — plain <img> is deliberate (next/image
-          // would need the storage host allow-listed for a private bucket).
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={url}
-            alt={`${slot.label} for this job`}
-            className="mt-2 aspect-[4/3] w-full rounded-lg object-cover ring-1 ring-navy/10"
-          />
-        ) : (
-          <div className="mt-2 flex aspect-[4/3] w-full flex-col items-center justify-center rounded-lg bg-cream text-navy/40 ring-1 ring-navy/5">
-            <Camera className="h-8 w-8" aria-hidden />
-            <p className="mt-2 text-sm">
-              {path ? "Photo on file — preview unavailable" : `No ${slot.label.toLowerCase()} yet`}
-            </p>
-          </div>
-        )}
-        <AiBadge
-          verdict={photoAiVerdict}
-          note={photoAiNote}
-          aiConfigured={aiConfigured}
-          hasPhoto={Boolean(path)}
-        />
-        {canUpload && (
-          <div className="mt-3">
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void onFile(f);
-                e.target.value = "";
-              }}
+          <>
+            {/* Signed storage URL — plain <img> is deliberate (next/image
+                would need the storage host allow-listed for a private bucket). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={url}
+              alt={`${slot.label} for this job`}
+              className="aspect-[4/3] w-full rounded-3xl object-cover shadow-md ring-1 ring-navy/10"
             />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-3 text-base font-semibold text-white hover:bg-accent-dark disabled:opacity-60 sm:w-auto"
-            >
-              <Camera className="h-5 w-5" aria-hidden />
-              {busy
-                ? "Uploading…"
-                : path
-                  ? `Replace ${slot.label.toLowerCase()}`
-                  : willComplete
-                    ? `Take the ${slot.label.toLowerCase()} — finish job`
-                    : `Upload ${slot.label.toLowerCase()}`}
-            </button>
-          </div>
+            <AiBadge
+              verdict={photoAiVerdict}
+              note={photoAiNote}
+              aiConfigured={aiConfigured}
+              hasPhoto={Boolean(path)}
+            />
+            {canUpload && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => inputRef.current?.click()}
+                className="mt-4 min-h-12 w-full rounded-2xl text-sm font-semibold text-navy/60 ring-1 ring-navy/15 transition-colors hover:text-navy disabled:opacity-60"
+              >
+                {busy ? "Uploading…" : `Replace ${slot.label.toLowerCase()}`}
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={busy || !canUpload}
+            onClick={() => inputRef.current?.click()}
+            className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-navy/25 bg-white/70 px-6 text-center shadow-sm transition-all duration-150 hover:border-accent/60 active:scale-[0.99] disabled:opacity-60"
+          >
+            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-accent shadow-lg shadow-accent/30">
+              <Camera className="h-9 w-9 text-white" aria-hidden />
+            </span>
+            <span className="mt-5 text-xl font-bold text-navy">
+              {busy ? "Uploading…" : `Take the ${slot.label.toLowerCase()}`}
+            </span>
+            <span className="mt-1.5 text-sm text-navy/55">
+              {path
+                ? "Photo on file — preview unavailable"
+                : "Tap to open the camera — uploading it finishes the job."}
+            </span>
+          </button>
         )}
+        {errorBox}
       </div>
-      {error && (
-        <p className="mt-3 rounded-md bg-accent/10 p-3 text-sm text-accent-dark ring-1 ring-accent/30">
-          {error}
-        </p>
+    );
+  }
+
+  return (
+    <div>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={url}
+          alt={`${slot.label} for this job`}
+          className="aspect-[4/3] w-full rounded-3xl object-cover shadow-md ring-1 ring-navy/10"
+        />
+      ) : (
+        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-3xl bg-white/60 text-navy/40 ring-1 ring-navy/5">
+          <Camera className="h-8 w-8" aria-hidden />
+          <p className="mt-2 px-6 text-center text-sm">
+            {path
+              ? "Photo on file — preview unavailable"
+              : `No ${slot.label.toLowerCase()} yet — it will appear here the moment it's taken.`}
+          </p>
+        </div>
       )}
-    </section>
+      <AiBadge
+        verdict={photoAiVerdict}
+        note={photoAiNote}
+        aiConfigured={aiConfigured}
+        hasPhoto={Boolean(path)}
+      />
+      {fileInput}
+      {canUpload && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-base font-semibold text-white transition-transform duration-150 hover:bg-accent-dark active:scale-[0.98] disabled:opacity-60"
+        >
+          <Camera className="h-5 w-5" aria-hidden />
+          {busy
+            ? "Uploading…"
+            : path
+              ? `Replace ${slot.label.toLowerCase()}`
+              : `Upload ${slot.label.toLowerCase()}`}
+        </button>
+      )}
+      {errorBox}
+    </div>
   );
 }

@@ -1,8 +1,20 @@
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Star } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  CircleSlash,
+  Navigation,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
+import AutoRefresh from "@/components/AutoRefresh";
 import JobActions from "@/components/JobActions";
 import JobPhotos from "@/components/JobPhotos";
+import JobStageActions from "@/components/JobStageActions";
+import JobStepper from "@/components/JobStepper";
 import ReviewForm from "@/components/ReviewForm";
 import { roleHome } from "@/lib/auth";
 import { formatCents, platformConfig, type JobStatusId } from "@/lib/config";
@@ -28,14 +40,83 @@ function formatDateTime(iso: string): string {
   });
 }
 
-const NO_UPLOAD: JobStatusId[] = ["completed", "cancelled", "disputed"];
+const PHOTO_STATES: JobStatusId[] = [
+  "arrived",
+  "in_progress",
+  "awaiting_photo_confirmation",
+];
+const TERMINAL: JobStatusId[] = ["cancelled", "disputed"];
+
+const cardShadow =
+  "shadow-[0_16px_44px_-18px_rgba(25,38,51,0.28)] ring-1 ring-navy/5";
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">
+      {children}
+    </p>
+  );
+}
+
+function DetailRows({ job }: { job: JobDetail }) {
+  const rows: [string, string][] = [
+    ["Service", serviceLabel(job.service)],
+    [
+      "Price",
+      job.priceCents != null
+        ? formatCents(job.priceCents)
+        : "Quoted on acceptance",
+    ],
+    ["Agent", job.agentName ?? "—"],
+    [
+      "Installer",
+      job.installerBusiness ?? job.installerName ?? "Open board — unclaimed",
+    ],
+    ["Scheduled", job.scheduledDate],
+    ["Posted", formatDateTime(job.createdAt)],
+  ];
+  return (
+    <dl>
+      {rows.map(([k, v]) => (
+        <div
+          key={k}
+          className="flex items-baseline justify-between gap-6 border-b border-navy/5 py-3 last:border-0 last:pb-0 first:pt-0"
+        >
+          <dt className="shrink-0 text-sm text-navy/55">{k}</dt>
+          <dd className="text-right text-[15px] font-semibold">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
- * /jobs/[id] — one job, end to end (spec §6 + §9): details, parties,
- * photo proof (Soldview Track), the lifecycle actions, the timeline
- * rendered from job_events, and — once completed — the proof-of-service
- * receipt and the agent's review. Visibility is RLS: anyone who isn't
- * a party (or admin, or an installer eyeing the open board) gets a 404.
+ * /jobs/[id] — run mode (spec §6 + §9, redesigned 2026-12-03).
+ *
+ * The installer works the job as a sequence of full-screen stages,
+ * DoorDash-style — one decision per screen, a dot-to-dot stepper
+ * pinned in the navy band on top, the current step's action anchored
+ * to the bottom:
+ *
+ *   Stage 1 Accept   requested / awaiting_acceptance
+ *   Stage 2 En route accepted / scheduled → Start trip;
+ *                    en_route → I've arrived (the `arrived` transition
+ *                    only exists from en_route — migration …00005)
+ *   Stage 3 Photo    arrived / in_progress /
+ *                    awaiting_photo_confirmation — the photo UI does
+ *                    not exist on the page before arrival; uploading
+ *                    the photo completes the job (+ AI check trails)
+ *   Stage 4 Done     completed — check, photo, AI badge, receipt
+ *
+ * Cancelled / disputed get a quiet terminal stage. Everything else —
+ * parties, notes, timeline, receipt, review — lives in the
+ * collapsible Job details section under the stage.
+ *
+ * The agent (and admin) get watch mode: the same stepper advancing
+ * live (AutoRefresh polls + refetches on focus), a plain-words
+ * headline, the photo when it lands, and Report a problem.
+ * Visibility is RLS: anyone who isn't a party (or admin, or an
+ * installer eyeing the open board) gets a 404.
  */
 export default async function JobPage({
   params,
@@ -46,9 +127,9 @@ export default async function JobPage({
 
   if (!isSupabaseConfigured()) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="mx-auto max-w-xl px-5 py-10">
         <h1 className="text-2xl font-bold">Job detail</h1>
-        <p className="mt-3 rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+        <p className="mt-3 rounded-3xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
           Job pages are live-data only — in demo mode there&apos;s no
           database behind this link. Connect Supabase and real jobs open
           here with their timeline, photos and actions.
@@ -66,169 +147,452 @@ export default async function JobPage({
   const job = await getJobDetail(id);
   if (!job) notFound();
 
-  const backHref = job.viewer.role ? roleHome[job.viewer.role] : "/";
   const canClaim =
     job.viewer.role === "installer" &&
     !job.installerId &&
     (job.status === "requested" || job.status === "awaiting_acceptance");
-  const canUpload = job.isInstaller && !NO_UPLOAD.includes(job.status);
+  const runMode = job.isInstaller || canClaim;
+  const terminal = TERMINAL.includes(job.status);
   const slot = photoSlotFor(job.service);
   const photoReady = Boolean(
     slot.kind === "before" ? job.beforePhotoPath : job.afterPhotoPath,
   );
   const aiConfigured = Boolean(process.env.OPENAI_API_KEY);
+  const backHref = runMode
+    ? "/installer/jobs"
+    : job.viewer.role
+      ? roleHome[job.viewer.role]
+      : "/";
+  const mapsHref = `https://maps.apple.com/?daddr=${encodeURIComponent(
+    `${job.address}, ${job.city}${job.zip ? ` ${job.zip}` : ""}`,
+  )}`;
+
+  const photoProps = {
+    jobId: job.id,
+    service: job.service,
+    status: job.status,
+    beforePath: job.beforePhotoPath,
+    afterPath: job.afterPhotoPath,
+    beforeUrl: job.beforePhotoUrl,
+    afterUrl: job.afterPhotoUrl,
+    photoAiVerdict: job.photoAiVerdict,
+    photoAiNote: job.photoAiNote,
+    aiConfigured,
+  };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1 text-sm font-semibold text-navy/60 hover:text-navy"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to dashboard
-      </Link>
+    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
+      {!runMode && <AutoRefresh />}
 
-      {/* Header */}
-      <div className="mt-4 rounded-xl bg-navy p-5 text-white">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold">{job.address}</h1>
-            <p className="mt-0.5 text-sm text-white/70">
-              {job.city}
-              {job.zip ? ` ${job.zip}` : ""} · {serviceLabel(job.service)} ·{" "}
-              {job.scheduledDate}
-            </p>
-          </div>
-          <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/25">
-            {statusLabel(job.status)}
-          </span>
+      {/* ── Navy stage band: back link, service, dot-to-dot stepper ── */}
+      <header className="rounded-b-[28px] bg-navy px-5 pb-7 pt-5 text-white shadow-[0_18px_40px_-20px_rgba(25,38,51,0.55)]">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href={backHref}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 py-1.5 pl-2.5 pr-3.5 text-sm font-semibold text-white/85 ring-1 ring-white/15 transition-colors hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {runMode ? "Jobs" : "Dashboard"}
+          </Link>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/60">
+            {serviceLabel(job.service)}
+          </p>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="text-white/60">Price</dt>
-            <dd className="mt-0.5 font-semibold">
-              {job.priceCents != null
-                ? formatCents(job.priceCents)
-                : "Quoted on acceptance"}
-            </dd>
+        {!terminal ? (
+          <div className="mt-6">
+            <JobStepper status={job.status} />
           </div>
-          <div>
-            <dt className="text-white/60">Agent</dt>
-            <dd className="mt-0.5 font-semibold">{job.agentName ?? "—"}</dd>
-          </div>
-          <div>
-            <dt className="text-white/60">Installer</dt>
-            <dd className="mt-0.5 font-semibold">
-              {job.installerBusiness ??
-                job.installerName ??
-                "Open board — unclaimed"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-white/60">Posted</dt>
-            <dd className="mt-0.5 font-semibold">
-              {formatDateTime(job.createdAt)}
-            </dd>
-          </div>
-        </dl>
-        {job.notes && (
-          <p className="mt-4 whitespace-pre-line rounded-lg bg-white/5 p-3 text-sm text-white/85 ring-1 ring-white/10">
-            {job.notes}
+        ) : (
+          <p className="mt-6 inline-flex rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-white/85 ring-1 ring-white/20">
+            {statusLabel(job.status)}
           </p>
         )}
-      </div>
+      </header>
 
-      <div className="mt-4 space-y-4">
-        <JobPhotos
-          jobId={job.id}
-          service={job.service}
-          status={job.status}
-          beforePath={job.beforePhotoPath}
-          afterPath={job.afterPhotoPath}
-          beforeUrl={job.beforePhotoUrl}
-          afterUrl={job.afterPhotoUrl}
-          canUpload={canUpload}
-          photoAiVerdict={job.photoAiVerdict}
-          photoAiNote={job.photoAiNote}
-          aiConfigured={aiConfigured}
-        />
+      {/* ── The stage — keyed by status so each advance replays the
+             entrance animation ── */}
+      <main
+        key={job.status}
+        className="animate-stage-in flex flex-1 flex-col px-5 py-8"
+      >
+        {terminal ? (
+          <TerminalStage job={job} />
+        ) : runMode ? (
+          <>
+            {(job.status === "requested" ||
+              job.status === "awaiting_acceptance") && (
+              <section>
+                <Eyebrow>{canClaim ? "Open board" : "New job"}</Eyebrow>
+                <h1 className="mt-3 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight">
+                  {job.address}
+                </h1>
+                <p className="mt-2 text-lg text-navy/55">
+                  {job.city}
+                  {job.zip ? ` ${job.zip}` : ""}
+                </p>
+                <div
+                  className={`mt-7 rounded-3xl bg-card p-6 ${cardShadow}`}
+                >
+                  <DetailRows job={job} />
+                </div>
+                <p className="mt-5 px-1 text-sm leading-relaxed text-navy/55">
+                  {canClaim
+                    ? "This job is on the open board. Claim it and it's yours — the agent sees you on it right away."
+                    : "This job was sent to you. Accept it and it's on your route — the agent sees you on it right away."}
+                </p>
+              </section>
+            )}
 
-        <JobActions
+            {(job.status === "accepted" ||
+              job.status === "scheduled" ||
+              job.status === "en_route") && (
+              <section>
+                <Eyebrow>
+                  {job.status === "en_route" ? "On the way" : "Heading out"}
+                </Eyebrow>
+                <h1 className="mt-3 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight">
+                  {job.address}
+                </h1>
+                <p className="mt-2 text-lg text-navy/55">
+                  {job.city}
+                  {job.zip ? ` ${job.zip}` : ""} · {job.scheduledDate}
+                </p>
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-7 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white px-6 text-base font-bold text-navy ring-2 ring-navy/80 transition-transform duration-150 active:scale-[0.98]"
+                >
+                  <Navigation className="h-5 w-5" aria-hidden />
+                  Open in Maps
+                </a>
+                <div
+                  className={`mt-5 rounded-3xl bg-card p-6 ${cardShadow}`}
+                >
+                  <DetailRows job={job} />
+                </div>
+                <p className="mt-5 px-1 text-sm leading-relaxed text-navy/55">
+                  {job.status === "en_route"
+                    ? "When you pull up at the property, tap I've arrived — that's when the photo step opens."
+                    : "Tap Start trip when you head out. The photo step stays closed until you're actually there."}
+                </p>
+              </section>
+            )}
+
+            {PHOTO_STATES.includes(job.status) && (
+              <section>
+                <Eyebrow>At the property</Eyebrow>
+                <h1 className="mt-3 text-[2rem] font-extrabold leading-tight tracking-tight">
+                  You&apos;re here — take the photo
+                </h1>
+                <p className="mt-2.5 text-[15px] leading-relaxed text-navy/55">
+                  {job.service === "installation"
+                    ? "One before photo is the proof for this install — uploading it finishes the job."
+                    : job.service === "removal"
+                      ? "One after photo is the proof for this removal — uploading it finishes the job."
+                      : "One job photo is the proof — uploading it finishes the job."}
+                </p>
+                <div className="mt-6">
+                  <JobPhotos {...photoProps} canUpload variant="stage" />
+                </div>
+              </section>
+            )}
+
+            {job.status === "completed" && (
+              <section className="flex flex-col">
+                <div className="flex flex-col items-center pt-2 text-center">
+                  <span className="flex h-24 w-24 items-center justify-center rounded-full bg-accent shadow-xl shadow-accent/30">
+                    <Check
+                      className="h-12 w-12 text-white"
+                      strokeWidth={3}
+                      aria-hidden
+                    />
+                  </span>
+                  <h1 className="mt-6 text-[2rem] font-extrabold tracking-tight">
+                    Job complete
+                  </h1>
+                  <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-navy/55">
+                    Nice work — the photo is the proof, and the agent can
+                    see it now.
+                  </p>
+                </div>
+                <div className="mt-8">
+                  <JobPhotos {...photoProps} canUpload={false} />
+                </div>
+                <div className="mt-6">
+                  <Receipt job={job} />
+                </div>
+                <Link
+                  href="/installer/jobs"
+                  className="mt-7 flex min-h-14 w-full items-center justify-center rounded-2xl bg-navy px-6 text-lg font-bold text-white shadow-lg shadow-navy/25 transition-transform duration-150 hover:bg-navy-light active:scale-[0.98]"
+                >
+                  Back to jobs
+                </Link>
+              </section>
+            )}
+          </>
+        ) : (
+          <WatchStage job={job} photoProps={photoProps} />
+        )}
+      </main>
+
+      {/* ── Job details — on demand, never competing with the step ── */}
+      <details className="group mx-5 mb-10 rounded-3xl bg-card shadow-[0_10px_32px_-16px_rgba(25,38,51,0.22)] ring-1 ring-navy/5">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-6 py-4 text-[15px] font-bold marker:hidden [&::-webkit-details-marker]:hidden">
+          Job details
+          <ChevronDown
+            className="h-5 w-5 text-navy/40 transition-transform duration-300 group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <div className="space-y-7 px-6 pb-6 pt-1">
+          <DetailRows job={job} />
+
+          {job.notes && (
+            <div>
+              <h3 className="text-sm font-bold">Notes from the agent</h3>
+              <p className="mt-2 whitespace-pre-line rounded-2xl bg-cream p-4 text-sm leading-relaxed text-navy/80">
+                {job.notes}
+              </p>
+            </div>
+          )}
+
+          {job.status === "completed" && !runMode && <Receipt job={job} />}
+
+          {job.review ? (
+            <div>
+              <h3 className="text-sm font-bold">Review</h3>
+              <div
+                className="mt-2 flex gap-0.5"
+                aria-label={`${job.review.rating} of 5 stars`}
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star
+                    key={n}
+                    className={`h-5 w-5 ${n <= job.review!.rating ? "fill-accent text-accent" : "text-navy/25"}`}
+                    aria-hidden
+                  />
+                ))}
+              </div>
+              {job.review.text && (
+                <p className="mt-2 text-sm text-navy/80">{job.review.text}</p>
+              )}
+            </div>
+          ) : (
+            job.status === "completed" &&
+            job.isAgent &&
+            job.installerId && (
+              <ReviewForm
+                jobId={job.id}
+                installerId={job.installerId}
+                installerLabel={job.installerBusiness ?? "the installer"}
+              />
+            )
+          )}
+
+          <div>
+            <h3 className="text-sm font-bold">Timeline</h3>
+            {job.events.length === 0 ? (
+              <p className="mt-2 text-sm text-navy/60">
+                No timeline events yet — status changes will land here as
+                they happen.
+              </p>
+            ) : (
+              <ol className="mt-3.5">
+                {job.events.map((event, i) => (
+                  <li
+                    key={event.id}
+                    className="relative flex gap-3 pb-5 last:pb-0"
+                  >
+                    {i < job.events.length - 1 && (
+                      <span
+                        className="absolute left-[5px] top-3 h-full w-px bg-navy/10"
+                        aria-hidden
+                      />
+                    )}
+                    <span
+                      className="mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full bg-accent ring-4 ring-accent/15"
+                      aria-hidden
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">
+                        {statusLabel(event.status)}
+                        <span className="ml-2 font-normal text-navy/50">
+                          {formatDateTime(event.createdAt)}
+                          {event.actorLabel ? ` · ${event.actorLabel}` : ""}
+                        </span>
+                      </p>
+                      {event.note && (
+                        <p className="mt-0.5 whitespace-pre-line text-sm text-navy/70">
+                          {event.note}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          {job.isAdmin && !(terminal && job.status === "disputed") && (
+            <div>
+              <h3 className="mb-3 text-sm font-bold">Admin</h3>
+              <JobActions
+                jobId={job.id}
+                status={job.status}
+                isAgent={false}
+                isAdmin
+              />
+            </div>
+          )}
+        </div>
+      </details>
+
+      {/* ── The installer's one next step, anchored to the bottom ── */}
+      {runMode && !terminal && (
+        <JobStageActions
           jobId={job.id}
           status={job.status}
-          isAgent={job.isAgent}
           isInstaller={job.isInstaller}
           canClaim={canClaim}
-          isAdmin={job.isAdmin}
           photoReady={photoReady}
         />
-
-        {job.status === "completed" && <Receipt job={job} />}
-
-        {job.review ? (
-          <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
-            <h2 className="font-bold">Review</h2>
-            <div className="mt-2 flex gap-0.5" aria-label={`${job.review.rating} of 5 stars`}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Star
-                  key={n}
-                  className={`h-5 w-5 ${n <= job.review!.rating ? "fill-accent text-accent" : "text-navy/25"}`}
-                  aria-hidden
-                />
-              ))}
-            </div>
-            {job.review.text && (
-              <p className="mt-2 text-sm text-navy/80">{job.review.text}</p>
-            )}
-          </section>
-        ) : (
-          job.status === "completed" &&
-          job.isAgent &&
-          job.installerId && (
-            <ReviewForm
-              jobId={job.id}
-              installerId={job.installerId}
-              installerLabel={job.installerBusiness ?? "the installer"}
-            />
-          )
-        )}
-
-        {/* Timeline */}
-        <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
-          <h2 className="font-bold">Timeline</h2>
-          {job.events.length === 0 ? (
-            <p className="mt-2 text-sm text-navy/60">
-              No timeline events yet — status changes will land here as
-              they happen.
-            </p>
-          ) : (
-            <ol className="mt-4 space-y-0">
-              {job.events.map((event, i) => (
-                <li key={event.id} className="relative flex gap-3 pb-5 last:pb-0">
-                  {i < job.events.length - 1 && (
-                    <span className="absolute left-[5px] top-3 h-full w-px bg-navy/10" aria-hidden />
-                  )}
-                  <span className="mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full bg-accent ring-4 ring-accent/15" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">
-                      {statusLabel(event.status)}
-                      <span className="ml-2 font-normal text-navy/50">
-                        {formatDateTime(event.createdAt)}
-                        {event.actorLabel ? ` · ${event.actorLabel}` : ""}
-                      </span>
-                    </p>
-                    {event.note && (
-                      <p className="mt-0.5 whitespace-pre-line text-sm text-navy/70">
-                        {event.note}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </div>
+      )}
     </div>
+  );
+}
+
+/** Agent / admin watch mode — the same run, observed. */
+function WatchStage({
+  job,
+  photoProps,
+}: {
+  job: JobDetail;
+  photoProps: Omit<
+    ComponentProps<typeof JobPhotos>,
+    "canUpload" | "variant"
+  >;
+}) {
+  const firstName = job.installerName?.split(" ")[0] ?? null;
+  const who = firstName ?? job.installerBusiness ?? "Your installer";
+  const s = job.status;
+
+  const headline: { title: string; sub: string } =
+    s === "requested" || s === "awaiting_acceptance"
+      ? job.installerId
+        ? {
+            title: `Waiting for ${who} to accept`,
+            sub: "You'll see it here the moment they do — this page updates itself.",
+          }
+        : {
+            title: "Waiting for an installer",
+            sub: "Your job is on the open board. You'll see it here the moment someone claims it.",
+          }
+      : s === "accepted" || s === "scheduled"
+        ? {
+            title: `${who} accepted`,
+            sub: "Heading out soon — you'll see them on the way.",
+          }
+        : s === "en_route"
+          ? {
+              title: `${who} is on the way`,
+              sub: "Sit tight — arrival is next.",
+            }
+          : s === "arrived"
+            ? {
+                title: "Arrived",
+                sub: `${who} is at the property. The photo comes next.`,
+              }
+            : s === "in_progress"
+              ? {
+                  title: "Arrived — work under way",
+                  sub: "The photo lands here the moment it's taken.",
+                }
+              : s === "awaiting_photo_confirmation"
+                ? {
+                    title: "Photo submitted",
+                    sub: "Wrapping up — the photo completes the job.",
+                  }
+                : {
+                    title: "Complete — photo verified",
+                    sub: "The photo below is the proof of service.",
+                  };
+
+  const showPhoto =
+    Boolean(job.beforePhotoPath || job.afterPhotoPath) ||
+    PHOTO_STATES.includes(s) ||
+    s === "completed";
+
+  return (
+    <section>
+      <Eyebrow>
+        {job.address} · {job.city}
+      </Eyebrow>
+      <h1 className="mt-3 text-[2rem] font-extrabold leading-tight tracking-tight">
+        {headline.title}
+      </h1>
+      <p className="mt-2.5 text-[15px] leading-relaxed text-navy/55">
+        {headline.sub}
+      </p>
+
+      {showPhoto && (
+        <div className="mt-7">
+          <JobPhotos {...photoProps} canUpload={false} />
+        </div>
+      )}
+
+      <div className={`mt-7 rounded-3xl bg-card p-6 ${cardShadow}`}>
+        <DetailRows job={job} />
+      </div>
+
+      {job.isAgent && (
+        <div className="mt-6">
+          <JobActions
+            jobId={job.id}
+            status={job.status}
+            isAgent
+            isAdmin={false}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Cancelled / disputed — a quiet, dignified end state. */
+function TerminalStage({ job }: { job: JobDetail }) {
+  const cancelled = job.status === "cancelled";
+  return (
+    <section className="flex flex-col items-center pt-4 text-center">
+      <span className="flex h-24 w-24 items-center justify-center rounded-full bg-navy/5 ring-1 ring-navy/10">
+        {cancelled ? (
+          <CircleSlash className="h-11 w-11 text-navy/45" aria-hidden />
+        ) : (
+          <ShieldAlert className="h-11 w-11 text-navy/45" aria-hidden />
+        )}
+      </span>
+      <h1 className="mt-6 text-[1.8rem] font-extrabold tracking-tight">
+        {cancelled ? "This job was cancelled" : "This job is under review"}
+      </h1>
+      <p className="mt-2.5 max-w-xs text-[15px] leading-relaxed text-navy/55">
+        {cancelled
+          ? "Nothing more to do here. The full record is in Job details below."
+          : "A problem was reported on this job. It's being looked at — the timeline in Job details has the full story."}
+      </p>
+      <p className="mt-5 text-sm font-semibold text-navy/70">
+        {job.address} · {job.city}
+      </p>
+      {job.isAdmin && job.status === "disputed" && (
+        <div className="mt-7 w-full text-left">
+          <JobActions
+            jobId={job.id}
+            status={job.status}
+            isAgent={false}
+            isAdmin
+          />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -240,10 +604,7 @@ function Receipt({ job }: { job: JobDetail }) {
     ["Service", serviceLabel(job.service)],
     ["Property", `${job.address}, ${job.city}${job.zip ? ` ${job.zip}` : ""}`],
     ["Agent", job.agentName ?? "—"],
-    [
-      "Installer",
-      job.installerBusiness ?? job.installerName ?? "—",
-    ],
+    ["Installer", job.installerBusiness ?? job.installerName ?? "—"],
     ["Price", job.priceCents != null ? formatCents(job.priceCents) : "—"],
     ["Posted", formatDateTime(job.createdAt)],
   ];
@@ -257,17 +618,20 @@ function Receipt({ job }: { job: JobDetail }) {
   if (job.afterPhotoPath) rows.push(["After photo", "On file"]);
 
   return (
-    <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
+    <section className={`rounded-3xl bg-card p-6 ${cardShadow}`}>
       <h2 className="font-bold">Proof of service</h2>
       <p className="mt-1 text-sm text-navy/60">
-        Digital receipt — the job photo above is the proof of service;
+        Digital receipt — the job photo is the proof of service;
         uploading it completed the job.
       </p>
-      <dl className="mt-4 space-y-2.5 text-sm">
+      <dl className="mt-4">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-6 border-b border-navy/5 pb-2">
-            <dt className="text-navy/60">{k}</dt>
-            <dd className="text-right font-medium">{v}</dd>
+          <div
+            key={k}
+            className="flex justify-between gap-6 border-b border-navy/5 py-2.5 last:border-0 last:pb-0"
+          >
+            <dt className="text-sm text-navy/60">{k}</dt>
+            <dd className="text-right text-sm font-medium">{v}</dd>
           </div>
         ))}
       </dl>
