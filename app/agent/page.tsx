@@ -20,7 +20,7 @@ const NAV = [
   { label: "Explore", href: "/marketplace", icon: Compass },
   { label: "Orders", href: "/agent", icon: ClipboardList },
   { label: "Messages", href: "/agent", icon: MessageSquare },
-  { label: "Account", href: "/agent", icon: User },
+  { label: "Account", href: "/agent/settings", icon: User },
 ];
 
 const statusLabel = (id: string) =>
@@ -105,20 +105,22 @@ function LiveAgentDashboard({ data }: { data: AgentDashboardData }) {
         ) : (
           <ul className="mt-3 space-y-3">
             {data.jobs.map((job) => (
-              <li
-                key={job.id}
-                className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5"
-              >
-                <div>
-                  <p className="font-semibold">{job.address}</p>
-                  <p className="text-sm text-navy/60">
-                    {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
-                  </p>
-                  <p className="text-sm text-navy/60">{job.partyLabel}</p>
-                </div>
-                <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
-                  {statusLabel(job.status)}
-                </span>
+              <li key={job.id}>
+                <Link
+                  href={`/jobs/${job.id}`}
+                  className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
+                >
+                  <div>
+                    <p className="font-semibold">{job.address}</p>
+                    <p className="text-sm text-navy/60">
+                      {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
+                    </p>
+                    <p className="text-sm text-navy/60">{job.partyLabel}</p>
+                  </div>
+                  <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+                    {statusLabel(job.status)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

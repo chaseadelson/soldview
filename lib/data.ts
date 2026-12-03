@@ -23,6 +23,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { platformConfig, type JobStatusId, type ServiceId } from "./config";
+import type { UserRole } from "./roles";
 import { seedInstallers, type SeedInstaller } from "./seed";
 import { createServerClient } from "./supabase/server";
 
@@ -156,18 +157,32 @@ async function installerBusinessNames(
   return map;
 }
 
-/** Profile display names for a set of profile ids (best effort). */
+/**
+ * Profile display names for a set of profile ids (best effort).
+ *
+ * Cross-user name reads go through the `public_profiles` view (id,
+ * name, role — migration 20261202000004), because the hardened RLS
+ * only lets a user read their own full `profiles` row. Until that
+ * migration is applied the view doesn't exist, so this falls back to
+ * the profiles table (readable by all signed-in users under the draft
+ * policies). Either way it never touches email/phone.
+ */
 async function profileNames(
   supabase: SupabaseClient,
   ids: string[],
 ): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   if (ids.length === 0) return map;
-  const { data } = await supabase
-    .from("profiles")
+  const fromView = await supabase
+    .from("public_profiles")
     .select("id, name")
     .in("id", ids);
-  for (const row of (data ?? []) as { id: string; name: string }[]) {
+  const rows = fromView.error
+    ? (
+        await supabase.from("profiles").select("id, name").in("id", ids)
+      ).data
+    : fromView.data;
+  for (const row of (rows ?? []) as { id: string; name: string }[]) {
     map.set(row.id, row.name);
   }
   return map;
@@ -200,7 +215,6 @@ interface InstallerProfileRow {
   on_time_pct: number | string | null;
   service_radius_miles: number | null;
   available: boolean;
-  profiles: { name: string } | { name: string }[] | null;
 }
 
 function formatResponseTime(mins: number | null): string | null {
@@ -228,13 +242,16 @@ export async function getMarketplaceInstallers(): Promise<{
   const { data, error } = await supabase
     .from("installer_profiles")
     .select(
-      "profile_id, business_name, base_town, coverage_towns, services, verified, response_time_mins, on_time_pct, service_radius_miles, available, profiles(name)",
+      "profile_id, business_name, base_town, coverage_towns, services, verified, response_time_mins, on_time_pct, service_radius_miles, available",
     )
     .order("business_name");
   if (error || !data || data.length === 0) return fallback;
 
   const rows = data as InstallerProfileRow[];
   const ids = rows.map((r) => r.profile_id);
+  // Owner names come from public_profiles (see profileNames) — the
+  // hardened profiles RLS no longer allows embedding the full row.
+  const ownerNames = await profileNames(supabase, ids);
 
   // Review aggregates are exact (reviews are readable by all signed-in
   // users). Completed-job counts are limited to jobs the viewer may see.
@@ -263,13 +280,12 @@ export async function getMarketplaceInstallers(): Promise<{
   }
 
   const installers: SeedInstaller[] = rows.map((row) => {
-    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
     const agg = ratingByInstaller.get(row.profile_id);
     const pct =
       row.on_time_pct == null ? null : Number(row.on_time_pct);
     return {
       id: row.profile_id,
-      ownerName: profile?.name ?? "",
+      ownerName: ownerNames.get(row.profile_id) ?? "",
       businessName: row.business_name,
       baseTown: row.base_town ?? row.coverage_towns[0] ?? "Orlando area",
       coverageTowns: row.coverage_towns,
@@ -502,6 +518,269 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
       storageLocation: a.storage_location,
       condition: a.condition,
     })),
+  };
+}
+
+// ── Job detail (Soldview Track) ─────────────────────────────────────────────
+
+export interface JobEventItem {
+  id: string;
+  status: JobStatusId;
+  note: string | null;
+  actorLabel: string | null;
+  /** ISO timestamp; format in the UI. */
+  createdAt: string;
+}
+
+export interface JobDetail {
+  id: string;
+  agentId: string;
+  installerId: string | null;
+  service: ServiceId;
+  address: string;
+  city: string;
+  zip: string | null;
+  status: JobStatusId;
+  scheduledDate: string;
+  scheduledDateIso: string | null;
+  priceCents: number | null;
+  notes: string | null;
+  completionNotes: string | null;
+  beforePhotoPath: string | null;
+  afterPhotoPath: string | null;
+  /** Short-lived signed URLs for display; null when no photo / no bucket. */
+  beforePhotoUrl: string | null;
+  afterPhotoUrl: string | null;
+  createdAt: string;
+  agentName: string | null;
+  installerName: string | null;
+  installerBusiness: string | null;
+  events: JobEventItem[];
+  review: { rating: number; text: string | null } | null;
+  viewer: { id: string; role: UserRole | null };
+  isAgent: boolean;
+  isInstaller: boolean;
+  isAdmin: boolean;
+}
+
+interface JobDetailRow extends JobRow {
+  zip: string | null;
+  notes: string | null;
+  before_photo_url: string | null;
+  after_photo_url: string | null;
+  completion_notes: string | null;
+}
+
+/**
+ * One job with its timeline, parties, photos and review — everything
+ * /jobs/[id] renders. Returns null when the job doesn't exist OR the
+ * signed-in viewer may not see it (RLS filters it out); the page turns
+ * both into a 404. Photo URLs are signed for one hour via the viewer's
+ * own client, so storage policies decide who actually gets pixels.
+ */
+export async function getJobDetail(jobId: string): Promise<JobDetail | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const viewerId = await currentUserId(supabase);
+  if (!viewerId) return null;
+
+  const { data } = await supabase
+    .from("jobs")
+    .select(
+      `${JOB_COLUMNS}, zip, notes, before_photo_url, after_photo_url, completion_notes`,
+    )
+    .eq("id", jobId)
+    .maybeSingle();
+  if (!data) return null;
+  const job = data as JobDetailRow;
+
+  const [{ data: viewerProfile }, { data: eventRows }, { data: reviewRows }] =
+    await Promise.all([
+      supabase.from("profiles").select("role").eq("id", viewerId).maybeSingle(),
+      supabase
+        .from("job_events")
+        .select("id, status, note, actor_id, created_at")
+        .eq("job_id", jobId)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("reviews")
+        .select("rating, text")
+        .eq("job_id", jobId)
+        .limit(1),
+    ]);
+
+  const role = (viewerProfile as { role: UserRole } | null)?.role ?? null;
+
+  const nameIds = [
+    job.agent_id,
+    ...(job.installer_id ? [job.installer_id] : []),
+    ...((eventRows ?? []) as { actor_id: string | null }[])
+      .map((e) => e.actor_id)
+      .filter((x): x is string => !!x),
+  ];
+  const [names, businessNames] = await Promise.all([
+    profileNames(supabase, [...new Set(nameIds)]),
+    job.installer_id
+      ? installerBusinessNames(supabase, [job.installer_id])
+      : Promise.resolve(new Map<string, string>()),
+  ]);
+
+  // Signed photo URLs — best effort: the job-photos bucket only exists
+  // once migration 20261202000003 has been applied.
+  async function signedUrl(path: string | null): Promise<string | null> {
+    if (!path) return null;
+    const { data: signed, error } = await supabase!.storage
+      .from("job-photos")
+      .createSignedUrl(path, 3600);
+    return error ? null : (signed?.signedUrl ?? null);
+  }
+  const [beforePhotoUrl, afterPhotoUrl] = await Promise.all([
+    signedUrl(job.before_photo_url),
+    signedUrl(job.after_photo_url),
+  ]);
+
+  const review = ((reviewRows ?? []) as { rating: number; text: string | null }[])[0];
+
+  return {
+    id: job.id,
+    agentId: job.agent_id,
+    installerId: job.installer_id,
+    service: job.service,
+    address: job.address,
+    city: job.city,
+    zip: job.zip,
+    status: job.status,
+    scheduledDate: formatJobDate(job.scheduled_date),
+    scheduledDateIso: job.scheduled_date,
+    priceCents: job.price_cents,
+    notes: job.notes,
+    completionNotes: job.completion_notes,
+    beforePhotoPath: job.before_photo_url,
+    afterPhotoPath: job.after_photo_url,
+    beforePhotoUrl,
+    afterPhotoUrl,
+    createdAt: job.created_at,
+    agentName: names.get(job.agent_id) ?? null,
+    installerName: job.installer_id
+      ? (names.get(job.installer_id) ?? null)
+      : null,
+    installerBusiness: job.installer_id
+      ? (businessNames.get(job.installer_id) ?? null)
+      : null,
+    events: (
+      (eventRows ?? []) as {
+        id: string;
+        status: JobStatusId;
+        note: string | null;
+        actor_id: string | null;
+        created_at: string;
+      }[]
+    ).map((e) => ({
+      id: e.id,
+      status: e.status,
+      note: e.note,
+      actorLabel: e.actor_id ? (names.get(e.actor_id) ?? null) : null,
+      createdAt: e.created_at,
+    })),
+    review: review ? { rating: review.rating, text: review.text } : null,
+    viewer: { id: viewerId, role },
+    isAgent: job.agent_id === viewerId,
+    isInstaller: job.installer_id === viewerId,
+    isAdmin: role === "admin",
+  };
+}
+
+// ── Profile / storefront settings ───────────────────────────────────────────
+
+export interface InstallerSettingsData {
+  name: string;
+  phone: string | null;
+  businessName: string;
+  baseTown: string | null;
+  coverageTowns: string[];
+  services: ServiceId[];
+  serviceRadiusMiles: number | null;
+  available: boolean;
+  bio: string | null;
+}
+
+export interface AgentSettingsData {
+  name: string;
+  phone: string | null;
+  brokerage: string | null;
+  licenseNo: string | null;
+  homeTown: string | null;
+}
+
+/** The signed-in installer's own profile + storefront row. */
+export async function getInstallerSettings(): Promise<InstallerSettingsData | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const [{ data: profile }, { data: storefront }] = await Promise.all([
+    supabase.from("profiles").select("name, phone").eq("id", userId).maybeSingle(),
+    supabase
+      .from("installer_profiles")
+      .select(
+        "business_name, base_town, coverage_towns, services, service_radius_miles, available, bio",
+      )
+      .eq("profile_id", userId)
+      .maybeSingle(),
+  ]);
+  if (!profile || !storefront) return null;
+  const p = profile as { name: string; phone: string | null };
+  const s = storefront as {
+    business_name: string;
+    base_town: string | null;
+    coverage_towns: string[];
+    services: ServiceId[];
+    service_radius_miles: number | null;
+    available: boolean;
+    bio: string | null;
+  };
+  return {
+    name: p.name,
+    phone: p.phone,
+    businessName: s.business_name,
+    baseTown: s.base_town,
+    coverageTowns: s.coverage_towns,
+    services: s.services,
+    serviceRadiusMiles: s.service_radius_miles,
+    available: s.available,
+    bio: s.bio,
+  };
+}
+
+/** The signed-in agent's own profile + agent row. */
+export async function getAgentSettings(): Promise<AgentSettingsData | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const [{ data: profile }, { data: agent }] = await Promise.all([
+    supabase.from("profiles").select("name, phone").eq("id", userId).maybeSingle(),
+    supabase
+      .from("agent_profiles")
+      .select("brokerage, license_no, home_town")
+      .eq("profile_id", userId)
+      .maybeSingle(),
+  ]);
+  if (!profile) return null;
+  const p = profile as { name: string; phone: string | null };
+  const a = (agent ?? {}) as {
+    brokerage?: string | null;
+    license_no?: string | null;
+    home_town?: string | null;
+  };
+  return {
+    name: p.name,
+    phone: p.phone,
+    brokerage: a.brokerage ?? null,
+    licenseNo: a.license_no ?? null,
+    homeTown: a.home_town ?? null,
   };
 }
 

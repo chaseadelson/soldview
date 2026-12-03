@@ -35,11 +35,9 @@ plan and redesign spec in Business HQ
   (`middleware.ts` + `lib/supabase/middleware.ts`); login routes each
   user to their role dashboard (agent/installer/admin, guarded by
   `lib/auth.ts`); signup passes name/role/phone as auth metadata.
-  ONE MANUAL STEP REMAINS: apply
-  `supabase/migrations/20261202000002_profiles_on_signup.sql` in the
-  Supabase SQL Editor — it adds the trigger that creates the `profiles`
-  row (plus agent/installer stub) on every signup. Until it is applied,
-  new accounts have no profile and login falls back to metadata role.
+  Migration `20261202000002_profiles_on_signup.sql` (the trigger that
+  creates the `profiles` row plus agent/installer stub on every signup)
+  WAS applied by Chase on 2026-12-02.
 - Live data (wired 2026-12-03, `lib/data.ts`): with Supabase configured,
   the marketplace reads installer_profiles + profiles + review aggregates,
   the dashboards read the signed-in user's own jobs/profile/assets (admin:
@@ -47,23 +45,43 @@ plan and redesign spec in Business HQ
   the config/seed fallback when a read returns nothing. Because the draft
   RLS is authenticated-only, anonymous visitors still see the labelled seed
   marketplace, and live dashboards show honest empty states ("No jobs
-  yet") instead of demo numbers. Still seed-driven: the /order flow's
-  installer picker.
+  yet") instead of demo numbers.
+- Tier 1 transactional core (built 2026-12-03): the /order flow inserts
+  real `jobs` + `job_events` rows (live installer picker, open board or
+  directed); /jobs/[id] renders a job with its timeline, photo proof and
+  a proof-of-service receipt; status changes run through the
+  `advance_job()` database function; installers and agents edit their
+  own profiles/storefronts (/installer/settings, /agent/settings);
+  sign-out and password reset are wired.
+  TWO MANUAL STEPS REMAIN — Chase pastes these into the Supabase SQL
+  Editor, in order:
+  1. `supabase/migrations/20261202000003_job_photos_storage.sql` —
+     the private `job-photos` storage bucket + party-only policies.
+  2. `supabase/migrations/20261202000004_rls_hardening.sql` —
+     RLS hardening (profiles privacy, `public_profiles` view, narrow
+     job-update policies + guard trigger) and the `advance_job()`
+     lifecycle function. Until it is applied, lifecycle action buttons
+     report that the step is pending; job creation and photo uploads
+     already work under the draft policies.
 - Payments: `lib/stripe.ts` contains TODO-marked stubs only. Stripe Billing
   + Connect turn on only after Chase creates a Stripe account and approves
   it — Hubert will walk him through it. No real keys exist anywhere in
   this repo.
-- Photo upload (Soldview Track), messaging, maps (Soldview Live), QR asset
-  scanning, route optimization, Soldview Business, Soldview Intelligence —
-  Phase 2 later steps and Phases 3–4, per the spec.
+- Photo upload (Soldview Track) is built (Tier 1, above) and activates
+  when migration …00003 is applied. Messaging, maps (Soldview Live), QR
+  asset scanning, route optimization, Soldview Business, Soldview
+  Intelligence — Phase 2 later steps and Phases 3–4, per the spec.
 
 ## Architecture
 
 ```
 app/            Routes (App Router): /, /login, /signup, /marketplace,
-                /order, /agent, /installer, /admin
-components/     Header, DemoBanner/Badge, AuthForm, InstallerCard,
-                MarketplaceClient, OrderFlow, DashboardShell
+                /order, /jobs/[id], /agent (+settings), /installer
+                (+settings), /admin, /reset-password, /auth/callback
+components/     Header, SignOutButton, DemoBanner/Badge, AuthShell,
+                AuthForm, InstallerCard, MarketplaceClient, OrderFlow,
+                DashboardShell, JobActions, JobPhotos, ReviewForm,
+                AvailabilityToggle, Installer/AgentSettingsForm
 lib/
   config.ts     Pricing, coverage, services, statuses — mirrors the
                 `settings` table; single source of truth for the UI

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Boxes,
   CalendarDays,
@@ -7,6 +8,7 @@ import {
   Star,
   User,
 } from "lucide-react";
+import AvailabilityToggle from "@/components/AvailabilityToggle";
 import DashboardShell, { StatCard } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import { requireRole } from "@/lib/auth";
@@ -20,7 +22,7 @@ const NAV = [
   { label: "Jobs", href: "/installer", icon: ClipboardList },
   { label: "Routes", href: "/installer", icon: Map },
   { label: "Inventory", href: "/installer", icon: Boxes },
-  { label: "Account", href: "/installer", icon: User },
+  { label: "Account", href: "/installer/settings", icon: User },
 ];
 
 const statusLabel = (id: string) =>
@@ -31,8 +33,9 @@ const statusLabel = (id: string) =>
  * shell from the perspective of installer #1 (Chase / Taresic); with
  * Supabase configured it renders the signed-in installer's own profile,
  * assigned jobs, open-board requests, reviews, earnings and inventory
- * (see lib/data.ts). The availability toggle reflects
- * installer_profiles.available; writing it back is a later step.
+ * (see lib/data.ts). The availability toggle writes
+ * installer_profiles.available (components/AvailabilityToggle), and
+ * job rows link to /jobs/[id].
  */
 export default async function InstallerDashboard() {
   await requireRole("installer");
@@ -44,22 +47,27 @@ export default async function InstallerDashboard() {
 
 function JobRow({ job, showPrice }: { job: LiveJob; showPrice?: boolean }) {
   return (
-    <li className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5">
-      <div>
-        <p className="font-semibold">
-          {job.address}
-          {showPrice && job.priceCents != null
-            ? ` — ${formatCents(job.priceCents)}`
-            : ""}
-        </p>
-        <p className="text-sm text-navy/60">
-          {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
-          {job.partyLabel ? ` · ${job.partyLabel}` : ""}
-        </p>
-      </div>
-      <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
-        {statusLabel(job.status)}
-      </span>
+    <li>
+      <Link
+        href={`/jobs/${job.id}`}
+        className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
+      >
+        <div>
+          <p className="font-semibold">
+            {job.address}
+            {showPrice && job.priceCents != null
+              ? ` — ${formatCents(job.priceCents)}`
+              : ""}
+          </p>
+          <p className="text-sm text-navy/60">
+            {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
+            {job.partyLabel ? ` · ${job.partyLabel}` : ""}
+          </p>
+        </div>
+        <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+          {statusLabel(job.status)}
+        </span>
+      </Link>
     </li>
   );
 }
@@ -121,17 +129,7 @@ function LiveInstallerDashboard({ data }: { data: InstallerDashboardData }) {
             </div>
           ))}
         </div>
-        <label className="mt-4 flex items-center justify-between rounded-lg bg-cream px-4 py-3 ring-1 ring-navy/5">
-          <span className="text-sm font-medium">
-            Accepting new jobs this week
-          </span>
-          <input
-            type="checkbox"
-            defaultChecked={data.available}
-            className="h-5 w-5 accent-[#DA693D]"
-            aria-label="Accepting new jobs this week"
-          />
-        </label>
+        <AvailabilityToggle initialAvailable={data.available} />
       </section>
 
       <section className="mt-6">

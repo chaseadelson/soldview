@@ -78,6 +78,23 @@ export const platformConfig = {
     { id: "disputed", label: "Disputed" },
   ] as const,
 
+  /**
+   * Platform default job prices (integer cents), used when the chosen
+   * installer has not published a per-service price — live
+   * installer_profiles rows carry services but no prices. These are
+   * installer #1's (Chase / Soldview) real rates. Null = quoted on
+   * acceptance.
+   */
+  jobPriceDefaults: {
+    installation: 7500,
+    removal: 4500,
+    relocation: 5500,
+    maintenance: null,
+    riders: 2500,
+    open_house: 3500,
+    custom: null,
+  } as Record<string, number | null>,
+
   /** Mirrors the assets.status enum in the database. */
   assetStatuses: [
     "available",

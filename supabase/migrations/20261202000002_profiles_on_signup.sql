@@ -2,10 +2,10 @@
 -- TARESIC — profiles on signup (Phase 2 wiring)
 -- Migration: 20261202000002_profiles_on_signup.sql
 --
--- ⚠️  HOW TO APPLY: this file is NOT yet applied to the live project.
--- Chase: open the Supabase dashboard → SQL Editor → paste this whole
--- file → Run. (Or `supabase db push` with the CLI.) It is safe to run
--- more than once — the function is CREATE OR REPLACE and the trigger
+-- ✅  APPLIED: Chase ran this file in the Supabase SQL Editor on
+-- 2026-12-02 and it succeeded — the trigger is live. (Header corrected
+-- 2026-12-03; earlier text wrongly said "not yet applied.") It remains
+-- safe to re-run: the function is CREATE OR REPLACE and the trigger
 -- is dropped/recreated.
 --
 -- What it does:

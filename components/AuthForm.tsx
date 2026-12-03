@@ -18,12 +18,20 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isUserRole, roleHome } from "@/lib/roles";
 import { Info } from "lucide-react";
 
-export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export default function AuthForm({
+  mode,
+  next,
+}: {
+  mode: "login" | "signup";
+  /** Post-login return path (e.g. /order), sanitized by the page. */
+  next?: string;
+}) {
   const configured = isSupabaseConfigured();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -64,6 +72,14 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           password,
         });
         if (error) throw error;
+
+        // A return path (e.g. /order sent us here) wins over the
+        // role home — the destination page guards its own role.
+        if (next) {
+          router.push(next);
+          router.refresh();
+          return;
+        }
 
         // Route to the dashboard that matches the profile role.
         let destination: string | null = null;
@@ -190,6 +206,16 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           required
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
         />
+        {mode === "login" && (
+          <p className="mt-2 text-right text-sm">
+            <Link
+              href="/reset-password"
+              className="font-medium text-navy/60 underline-offset-4 hover:text-navy hover:underline"
+            >
+              Forgot your password?
+            </Link>
+          </p>
+        )}
       </div>
 
       <button

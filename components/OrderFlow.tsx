@@ -4,17 +4,29 @@
  * The guided 5-step order flow (spec §6):
  *   1 Service → 2 Property → 3 Equipment → 4 Installer → 5 Review & book
  *
- * This is the flow SHELL: full step state and a review summary, running on
- * seed data in demo mode. Submitting in demo mode explains itself instead
- * of writing anything. In production, "Confirm booking" inserts a row into
- * `jobs` (status 'requested'/'awaiting_acceptance') plus the first
- * `job_events` timeline entry — that wiring is the next build step.
+ * DEMO MODE (live=false): runs on the labelled seed installers passed
+ * in by the page and "Confirm booking" explains itself instead of
+ * writing anything.
+ *
+ * LIVE MODE: "Confirm booking" inserts a real row into `jobs`
+ * (status 'requested', agent = the signed-in user) plus the first
+ * `job_events` timeline entry. When a specific installer is chosen,
+ * the job is then advanced to 'awaiting_acceptance' via the
+ * advance_job() RPC (migration 20261202000004) — if that migration
+ * hasn't been applied yet the job simply stays 'requested' and the
+ * installer can still accept it from there. The price is the chosen
+ * installer's published rate for the service, or the platform default
+ * (lib/config jobPriceDefaults — installer #1's real rates) when the
+ * installer hasn't published one.
  */
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatCents, platformConfig, type ServiceId } from "@/lib/config";
-import { seedInstallers } from "@/lib/seed";
+import type { SeedInstaller } from "@/lib/seed";
+import { getBrowserClient } from "@/lib/supabase/client";
 import DemoBadge from "./DemoBadge";
 
 const EQUIPMENT = [
@@ -28,7 +40,14 @@ const EQUIPMENT = [
 
 const STEPS = ["Service", "Property", "Equipment", "Installer", "Review"];
 
-export default function OrderFlow() {
+export default function OrderFlow({
+  installers,
+  live,
+}: {
+  installers: SeedInstaller[];
+  live: boolean;
+}) {
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const [service, setService] = useState<ServiceId>("installation");
   const [address, setAddress] = useState("");
@@ -39,15 +58,21 @@ export default function OrderFlow() {
   const [equipment, setEquipment] = useState<string[]>(["Vinyl post", "Sign panel"]);
   const [installerId, setInstallerId] = useState<string>("open");
   const [submitted, setSubmitted] = useState(false);
+  const [createdJobId, setCreatedJobId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const installer = seedInstallers.find((i) => i.id === installerId);
+  const installer = installers.find((i) => i.id === installerId);
   const priceCents = useMemo(() => {
-    if (!installer) return null;
-    return (
-      installer.services.find((s) => s.service === service && !s.note)
-        ?.priceCents ?? null
-    );
+    const published =
+      installer?.services.find((s) => s.service === service && !s.note)
+        ?.priceCents ?? null;
+    return published ?? platformConfig.jobPriceDefaults[service] ?? null;
   }, [installer, service]);
+  const priceIsInstallerRate =
+    installer?.services.some(
+      (s) => s.service === service && !s.note && s.priceCents != null,
+    ) ?? false;
 
   const serviceLabel =
     platformConfig.services.find((s) => s.id === service)?.label ?? service;
@@ -58,6 +83,90 @@ export default function OrderFlow() {
     );
   }
 
+  async function confirmBooking() {
+    if (!live) {
+      setSubmitted(true);
+      return;
+    }
+    setSubmitError(null);
+    if (!address.trim()) {
+      setSubmitError("Add the property address (step 2) before booking.");
+      return;
+    }
+    const supabase = getBrowserClient();
+    if (!supabase) {
+      setSubmitError("Accounts aren't connected right now — try again shortly.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/login?next=/order");
+        return;
+      }
+
+      const composedNotes =
+        [
+          notes.trim(),
+          equipment.length > 0 ? `Equipment: ${equipment.join(", ")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n") || null;
+
+      const { data: job, error } = await supabase
+        .from("jobs")
+        .insert({
+          agent_id: user.id,
+          installer_id: installer ? installer.id : null,
+          service,
+          address: address.trim(),
+          city,
+          zip: zip.trim() || null,
+          scheduled_date: date || null,
+          price_cents: priceCents,
+          notes: composedNotes,
+          status: "requested",
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+
+      // First timeline entry. The hardened job_events policy (migration
+      // …00004) allows this: the agent is a party and the actor.
+      await supabase.from("job_events").insert({
+        job_id: job.id,
+        status: "requested",
+        note: installer
+          ? `Job posted — sent to ${installer.businessName}`
+          : "Job posted to the open board",
+        actor_id: user.id,
+      });
+
+      // Directed job → move it to awaiting_acceptance. Non-fatal if the
+      // advance_job RPC isn't live yet (migration …00004 unapplied):
+      // the job stays 'requested' and can still be accepted.
+      if (installer) {
+        await supabase.rpc("advance_job", {
+          p_job_id: job.id,
+          p_to_status: "awaiting_acceptance",
+          p_note: `Sent to ${installer.businessName}`,
+        });
+      }
+
+      setCreatedJobId(job.id as string);
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Booking failed — try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const inputCls =
     "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
 
@@ -65,7 +174,7 @@ export default function OrderFlow() {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold">Create an order</h1>
-        <DemoBadge label="Demo flow" />
+        {!live && <DemoBadge label="Demo flow" />}
       </div>
       <p className="mt-1 text-sm text-navy/70">
         Step {step + 1} of 5 — {STEPS[step]}
@@ -243,27 +352,43 @@ export default function OrderFlow() {
                   First available verified installer claims the job.
                 </span>
               </button>
-              {seedInstallers
+              {installers
                 .filter((i) => i.coverageTowns.includes(city))
-                .map((i) => (
-                  <button
-                    key={i.id}
-                    type="button"
-                    onClick={() => setInstallerId(i.id)}
-                    className={`w-full rounded-lg border p-4 text-left ${
-                      installerId === i.id
-                        ? "border-accent bg-accent/5 ring-1 ring-accent"
-                        : "border-navy/10 hover:border-navy/30"
-                    }`}
-                  >
-                    <span className="font-semibold">{i.businessName}</span>
-                    <span className="block text-sm text-navy/60">
-                      {i.rating.toFixed(1)}★ · {i.onTimePct}% on time · responds{" "}
-                      {i.responseTime}
-                      {i.availableThisWeek ? " · available this week" : " · booked out"}
-                    </span>
-                  </button>
-                ))}
+                .map((i) => {
+                  const meta = [
+                    i.reviewCount > 0
+                      ? `${i.rating.toFixed(1)}★ (${i.reviewCount})`
+                      : "No reviews yet",
+                    i.onTimePct != null ? `${i.onTimePct}% on time` : null,
+                    i.responseTime ? `responds ${i.responseTime}` : null,
+                    i.availableThisWeek ? "available this week" : "booked out",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <button
+                      key={i.id}
+                      type="button"
+                      onClick={() => setInstallerId(i.id)}
+                      className={`w-full rounded-lg border p-4 text-left ${
+                        installerId === i.id
+                          ? "border-accent bg-accent/5 ring-1 ring-accent"
+                          : "border-navy/10 hover:border-navy/30"
+                      }`}
+                    >
+                      <span className="font-semibold">{i.businessName}</span>
+                      <span className="block text-sm text-navy/60">{meta}</span>
+                    </button>
+                  );
+                })}
+              {live &&
+                installers.filter((i) => i.coverageTowns.includes(city))
+                  .length === 0 && (
+                  <p className="rounded-lg bg-cream p-4 text-sm text-navy/60 ring-1 ring-navy/5">
+                    No installers cover {city} yet — the open board is the
+                    way to go for now.
+                  </p>
+                )}
             </div>
           </div>
         )}
@@ -279,8 +404,10 @@ export default function OrderFlow() {
                 ["Equipment", equipment.join(", ") || "None"],
                 ["Installer", installer ? installer.businessName : "Open board"],
                 [
-                  "Estimated price",
-                  priceCents ? `${formatCents(priceCents)} (installer rate)` : "Quoted on acceptance",
+                  "Price",
+                  priceCents
+                    ? `${formatCents(priceCents)} (${priceIsInstallerRate ? "installer rate" : "Soldview standard rate"})`
+                    : "Quoted on acceptance",
                 ],
                 ["Notes", notes || "—"],
               ].map(([k, v]) => (
@@ -291,20 +418,52 @@ export default function OrderFlow() {
               ))}
             </dl>
             {submitted ? (
-              <p className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-navy/10">
-                <strong>Demo mode:</strong> booking is not wired to a database
-                yet, so nothing was submitted. With Supabase connected, this
-                button creates the job, opens its status timeline, and
-                notifies the installer.
-              </p>
+              live && createdJobId ? (
+                <div className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-navy/10">
+                  <p>
+                    <strong>Job posted.</strong> It&apos;s on the board with
+                    its status timeline — the installer gets to work from
+                    there.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      href={`/jobs/${createdJobId}`}
+                      className="rounded-md bg-navy px-4 py-2 font-semibold text-white hover:bg-navy-light"
+                    >
+                      View the job
+                    </Link>
+                    <Link
+                      href="/agent"
+                      className="rounded-md border border-navy/15 px-4 py-2 font-semibold"
+                    >
+                      Back to dashboard
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-navy/10">
+                  <strong>Demo mode:</strong> booking is not wired to a database
+                  yet, so nothing was submitted. With Supabase connected, this
+                  button creates the job, opens its status timeline, and
+                  notifies the installer.
+                </p>
+              )
             ) : (
-              <button
-                type="button"
-                onClick={() => setSubmitted(true)}
-                className="mt-5 w-full rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark"
-              >
-                Confirm booking
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={confirmBooking}
+                  disabled={busy}
+                  className="mt-5 w-full rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark disabled:opacity-60"
+                >
+                  {busy ? "Posting…" : "Confirm booking"}
+                </button>
+                {submitError && (
+                  <p className="mt-3 rounded-md bg-accent/10 p-3 text-sm text-accent-dark ring-1 ring-accent/30">
+                    {submitError}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}
@@ -323,8 +482,9 @@ export default function OrderFlow() {
         {step < 4 && (
           <button
             type="button"
+            disabled={step === 1 && !address.trim()}
             onClick={() => setStep((s) => Math.min(4, s + 1))}
-            className="inline-flex items-center gap-1 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light"
+            className="inline-flex items-center gap-1 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
           >
             Continue <ChevronRight className="h-4 w-4" />
           </button>
