@@ -6,9 +6,15 @@ import {
 import { agentNav as NAV } from "@/lib/nav";
 import DashboardShell, { StatCard } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
+import SignsOutList from "@/components/SignsOutList";
 import { requireRole } from "@/lib/auth";
 import { formatCents, platformConfig } from "@/lib/config";
-import { getAgentDashboard, type AgentDashboardData } from "@/lib/data";
+import {
+  getAgentDashboard,
+  getAgentSignsOut,
+  type AgentDashboardData,
+  type SignOut,
+} from "@/lib/data";
 import { seedJobs } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -30,10 +36,17 @@ export default async function AgentDashboard() {
   // Configured but no session/profile — requireRole normally redirects
   // first; fall back to the demo shell rather than rendering a broken page.
   if (!data) return <DemoAgentDashboard />;
-  return <LiveAgentDashboard data={data} />;
+  const signsOut = (await getAgentSignsOut()) ?? [];
+  return <LiveAgentDashboard data={data} signsOut={signsOut} />;
 }
 
-function LiveAgentDashboard({ data }: { data: AgentDashboardData }) {
+function LiveAgentDashboard({
+  data,
+  signsOut,
+}: {
+  data: AgentDashboardData;
+  signsOut: SignOut[];
+}) {
   return (
     <DashboardShell
       title="Good afternoon"
@@ -82,6 +95,17 @@ function LiveAgentDashboard({ data }: { data: AgentDashboardData }) {
 
       <section className="mt-6">
         <div className="flex items-center justify-between">
+          <h2 className="font-bold">Signs currently out</h2>
+          <span className="text-sm text-navy/60">
+            {signsOut.length} sign{signsOut.length === 1 ? "" : "s"} in the
+            ground
+          </span>
+        </div>
+        <SignsOutList signs={signsOut} />
+      </section>
+
+      <section className="mt-6">
+        <div className="flex items-center justify-between">
           <h2 className="font-bold">Your jobs</h2>
           <Link href="/order" className="text-sm font-semibold text-accent-dark">
             New order
@@ -122,6 +146,26 @@ function LiveAgentDashboard({ data }: { data: AgentDashboardData }) {
 
 function DemoAgentDashboard() {
   const active = seedJobs.filter((j) => j.status === "completed").length;
+  const demoSignsOut: SignOut[] = seedJobs
+    .filter((j) => j.service === "installation" && j.status === "completed")
+    .map((j) => ({
+      job: {
+        id: j.id,
+        service: j.service,
+        address: j.address,
+        city: j.city,
+        status: j.status,
+        scheduledDate: j.scheduledDate,
+        scheduledDateIso: null,
+        priceCents: j.priceCents,
+        partyLabel: j.installerBusiness,
+      },
+      installerId: null,
+      equipment: ["Vinyl post", "Sign panel"],
+      placementNotes: null,
+      installedDate: j.scheduledDate,
+      hasProofPhoto: false,
+    }));
   return (
     <DashboardShell
       title="Good afternoon"
@@ -170,6 +214,14 @@ function DemoAgentDashboard() {
         <StatCard label="Saved installers" value="3" />
         <StatCard label="Completed (demo)" value={String(active)} />
       </div>
+
+      <section className="mt-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">Signs currently out</h2>
+          <span className="text-sm text-navy/60">Sample data</span>
+        </div>
+        <SignsOutList signs={demoSignsOut} demo />
+      </section>
 
       <section className="mt-6">
         <div className="flex items-center justify-between">

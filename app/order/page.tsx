@@ -24,11 +24,14 @@ import {
  * placement notes, same installer by default. Anything else (not the
  * agent's job, not an install, not completed, RLS hides it) simply
  * opens the plain flow.
+ *
+ * ?riderOf=<job id> (Signs currently out → Add a rider): the same
+ * copy-over with the service flipped to riders.
  */
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ removalOf?: string }>;
+  searchParams: Promise<{ removalOf?: string; riderOf?: string }>;
 }) {
   if (!isSupabaseConfigured()) {
     return (
@@ -52,9 +55,10 @@ export default async function OrderPage({
   const picker = live ? installers : [];
 
   let initial: OrderFlowInitial | undefined;
-  const { removalOf } = await searchParams;
-  if (removalOf) {
-    const source = await getJobDetail(removalOf);
+  const { removalOf, riderOf } = await searchParams;
+  const sourceId = removalOf ?? riderOf;
+  if (sourceId) {
+    const source = await getJobDetail(sourceId);
     if (
       source &&
       source.isAgent &&
@@ -62,22 +66,38 @@ export default async function OrderPage({
       source.status === "completed"
     ) {
       const { notes, equipment } = splitComposedNotes(source.notes);
-      initial = {
-        service: "removal",
-        address: source.address,
-        city: source.city,
-        zip: source.zip ?? undefined,
-        notes,
-        equipment:
-          equipment.length > 0 ? equipment : ["Vinyl post", "Sign panel"],
-        installerId:
-          source.installerId &&
-          picker.some((i) => i.id === source.installerId)
-            ? source.installerId
-            : "open",
-        sourceJobId: source.id,
-        sourceJobLabel: `the install at ${source.address}, ${source.city}`,
-      };
+      const installerId =
+        source.installerId &&
+        picker.some((i) => i.id === source.installerId)
+          ? source.installerId
+          : "open";
+      const sourceJobLabel = `the install at ${source.address}, ${source.city}`;
+      initial = removalOf
+        ? {
+            service: "removal",
+            address: source.address,
+            city: source.city,
+            zip: source.zip ?? undefined,
+            notes,
+            equipment:
+              equipment.length > 0 ? equipment : ["Vinyl post", "Sign panel"],
+            installerId,
+            sourceJobId: source.id,
+            sourceJobLabel,
+            sourceKind: "removal",
+          }
+        : {
+            service: "riders",
+            address: source.address,
+            city: source.city,
+            zip: source.zip ?? undefined,
+            notes,
+            equipment: equipment.length > 0 ? equipment : ["Sign panel"],
+            installerId,
+            sourceJobId: source.id,
+            sourceJobLabel,
+            sourceKind: "rider",
+          };
     }
   }
 

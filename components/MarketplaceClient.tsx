@@ -9,6 +9,7 @@ import { Search } from "lucide-react";
 import type { SeedInstaller } from "@/lib/seed";
 import { platformConfig } from "@/lib/config";
 import InstallerCard from "./InstallerCard";
+import AddressCheck from "./AddressCheck";
 import DemoBadge from "./DemoBadge";
 
 export default function MarketplaceClient({
@@ -64,6 +65,8 @@ export default function MarketplaceClient({
         {!live &&
           " Demo profiles — real installers join at launch, and signed-in accounts see live listings here."}
       </p>
+
+      {canBook && <AddressCheck installers={installers} />}
 
       <div className="mt-5 flex flex-col gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 sm:flex-row sm:flex-wrap sm:items-center">
         <label className="relative flex-1 sm:min-w-56">

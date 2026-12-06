@@ -27,6 +27,8 @@
  *    completed install's property, equipment and notes copied in
  *    (service flipped to removal, same installer by default). The new
  *    job's first timeline entry links back to the original job.
+ *  - Add a rider: /order?riderOf=<job id> — the same copy-over with
+ *    the service flipped to riders (Signs currently out, round 2).
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -53,10 +55,12 @@ export interface OrderFlowInitial {
   notes?: string;
   equipment?: string[];
   installerId?: string;
-  /** Source job this draft was copied from (one-tap removal). */
+  /** Source job this draft was copied from (one-tap removal / rider). */
   sourceJobId?: string;
   /** Human label for the source, e.g. "the install at 124 Magnolia Drive". */
   sourceJobLabel?: string;
+  /** Which follow-on this draft is — drives the banner + link-back note. */
+  sourceKind?: "removal" | "rider";
 }
 
 const STEPS = ["Service", "Property", "Equipment", "Installer", "Review"];
@@ -261,7 +265,7 @@ export default function OrderFlow({
         job_id: job.id,
         status: "requested",
         note: initial?.sourceJobId
-          ? `${postedNote}. Removal requested from job #${initial.sourceJobId.slice(0, 8)}`
+          ? `${postedNote}. ${initial.sourceKind === "rider" ? "Rider" : "Removal"} requested from job #${initial.sourceJobId.slice(0, 8)}`
           : postedNote,
         actor_id: user.id,
       });
@@ -319,11 +323,23 @@ export default function OrderFlow({
 
       {initial?.sourceJobId && !submitted && (
         <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-navy/10">
-          <strong>Removal draft</strong> — copied from{" "}
-          {initial.sourceJobLabel ?? "the completed install"}: same
-          property, sign and placement notes, priced at the removal
-          rate. Review each step — you can send it to a different
-          installer, or the open board, in step 4.
+          {initial.sourceKind === "rider" ? (
+            <>
+              <strong>Rider draft</strong> — copied from{" "}
+              {initial.sourceJobLabel ?? "the completed install"}: same
+              property and sign, priced at the rider rate. Review each
+              step — you can send it to a different installer, or the
+              open board, in step 4.
+            </>
+          ) : (
+            <>
+              <strong>Removal draft</strong> — copied from{" "}
+              {initial.sourceJobLabel ?? "the completed install"}: same
+              property, sign and placement notes, priced at the removal
+              rate. Review each step — you can send it to a different
+              installer, or the open board, in step 4.
+            </>
+          )}
         </div>
       )}
 

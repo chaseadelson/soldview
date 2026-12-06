@@ -23,6 +23,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { platformConfig, type JobStatusId, type ServiceId } from "./config";
+import { splitComposedNotes } from "./quickOrder";
 import type { UserRole } from "./roles";
 import { seedInstallers, type SeedInstaller } from "./seed";
 import { createServerClient } from "./supabase/server";
@@ -1046,4 +1047,136 @@ export async function getAgentJobs(): Promise<LiveJob[] | null> {
         : "Open board — awaiting an installer",
     ),
   );
+}
+
+// ── Agent: signs currently out ──────────────────────────────────────────────
+
+export interface SignOut {
+  job: LiveJob;
+  installerId: string | null;
+  /** Equipment recorded on the install (from its composed notes). */
+  equipment: string[];
+  /** The install's placement notes, carried over for follow-up visits. */
+  placementNotes: string | null;
+  /** When the install completed, pre-formatted ("Fri, Dec 5"). */
+  installedDate: string;
+  /** A proof photo is on file (its private URL stays on the job page). */
+  hasProofPhoto: boolean;
+}
+
+interface SignRow extends JobRow {
+  notes: string | null;
+  before_photo_url: string | null;
+  after_photo_url: string | null;
+}
+
+const normalizePlace = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * The agent's signs that are still out: installations that completed
+ * and have no completed removal against them yet. A removal counts
+ * against an install when it was created from it (the one-tap flow's
+ * first timeline entry names the source job, "Removal requested from
+ * job #xxxxxxxx") or — for removals booked the plain way — when it
+ * completed at the same address + city after the install was posted.
+ * Null only in demo mode / signed out.
+ */
+export async function getAgentSignsOut(): Promise<SignOut[] | null> {
+  const supabase = await createServerClient();
+  if (!supabase) return null;
+  const userId = await currentUserId(supabase);
+  if (!userId) return null;
+
+  const { data } = await supabase
+    .from("jobs")
+    .select(`${JOB_COLUMNS}, notes, before_photo_url, after_photo_url`)
+    .eq("agent_id", userId)
+    .in("service", ["installation", "removal"])
+    .eq("status", "completed")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const rows = (data ?? []) as SignRow[];
+  const installs = rows.filter((r) => r.service === "installation");
+  if (installs.length === 0) return [];
+  const removals = rows.filter((r) => r.service === "removal");
+
+  // Which installs do the completed removals belong to?
+  const linkedInstallPrefixes = new Set<string>();
+  if (removals.length > 0) {
+    const { data: linkEvents } = await supabase
+      .from("job_events")
+      .select("note")
+      .in(
+        "job_id",
+        removals.map((r) => r.id),
+      )
+      .eq("status", "requested");
+    for (const e of (linkEvents ?? []) as { note: string | null }[]) {
+      const m = e.note?.match(/Removal requested from job #([0-9a-f]{8})/i);
+      if (m) linkedInstallPrefixes.add(m[1].toLowerCase());
+    }
+  }
+  const removedPlaces = new Set(
+    removals.map((r) => `${normalizePlace(r.address)}|${normalizePlace(r.city)}`),
+  );
+
+  const stillOut = installs.filter((inst) => {
+    if (linkedInstallPrefixes.has(inst.id.slice(0, 8).toLowerCase())) {
+      return false;
+    }
+    // Plain-booked removal at the same property, posted after the install.
+    const key = `${normalizePlace(inst.address)}|${normalizePlace(inst.city)}`;
+    const matchedByPlace = removals.some(
+      (r) =>
+        `${normalizePlace(r.address)}|${normalizePlace(r.city)}` === key &&
+        r.created_at >= inst.created_at &&
+        removedPlaces.has(key),
+    );
+    return !matchedByPlace;
+  });
+  if (stillOut.length === 0) return [];
+
+  // Completion dates from the installs' own timelines.
+  const { data: completedEvents } = await supabase
+    .from("job_events")
+    .select("job_id, created_at")
+    .in(
+      "job_id",
+      stillOut.map((r) => r.id),
+    )
+    .eq("status", "completed")
+    .order("created_at", { ascending: false });
+  const completedAt = new Map<string, string>();
+  for (const e of (completedEvents ?? []) as {
+    job_id: string;
+    created_at: string;
+  }[]) {
+    if (!completedAt.has(e.job_id)) completedAt.set(e.job_id, e.created_at);
+  }
+
+  const businessNames = await installerBusinessNames(supabase, [
+    ...new Set(
+      stillOut.map((r) => r.installer_id).filter((x): x is string => !!x),
+    ),
+  ]);
+
+  return stillOut.map((r) => {
+    const { notes, equipment } = splitComposedNotes(r.notes);
+    const completedIso = completedAt.get(r.id);
+    return {
+      job: toLiveJob(
+        r,
+        r.installer_id
+          ? (businessNames.get(r.installer_id) ?? "Installer")
+          : "Open board",
+      ),
+      installerId: r.installer_id,
+      equipment,
+      placementNotes: notes || null,
+      installedDate: completedIso
+        ? formatJobDate(completedIso.slice(0, 10))
+        : formatJobDate(r.scheduled_date),
+      hasProofPhoto: Boolean(r.before_photo_url || r.after_photo_url),
+    };
+  });
 }
