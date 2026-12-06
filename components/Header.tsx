@@ -32,9 +32,14 @@ export default async function Header() {
           <Link href="/marketplace" className="hover:text-accent">
             Marketplace
           </Link>
-          <Link href="/order" className="hover:text-accent">
-            Book a job
-          </Link>
+          {/* Booking is an agent action (Chase's rule, 2026-12-06):
+              installers and admins never see a Book CTA — not hidden,
+              not disabled, absent. Signed-out visitors keep it. */}
+          {(!user || role === "agent") && (
+            <Link href="/order" className="hover:text-accent">
+              Book a job
+            </Link>
+          )}
           {user ? (
             <>
               <Link

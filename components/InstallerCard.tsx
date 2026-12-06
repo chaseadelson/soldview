@@ -7,11 +7,15 @@ const serviceLabel = (id: string) =>
   platformConfig.services.find((s) => s.id === id)?.label ?? id;
 
 /** One installer's marketplace card — a mini storefront. In production this
- *  renders a row from installer_profiles + profiles + reviews aggregates. */
+ *  renders a row from installer_profiles + profiles + reviews aggregates.
+ *  The Book button renders only when `canBook` — booking is agent-only
+ *  (Chase's rule, 2026-12-06), so installer/admin viewers never see it. */
 export default function InstallerCard({
   installer,
+  canBook = true,
 }: {
   installer: SeedInstaller;
+  canBook?: boolean;
 }) {
   const installPrice = installer.services.find(
     (s) => s.service === "installation" && !s.note && s.priceCents != null,
@@ -94,14 +98,16 @@ export default function InstallerCard({
         ))}
       </ul>
 
-      <Link
-        href="/order"
-        className="mt-4 rounded-md bg-navy px-4 py-2.5 text-center font-semibold text-white hover:bg-navy-light"
-      >
-        {installPrice?.priceCents != null
-          ? `Book — install ${formatCents(installPrice.priceCents)}`
-          : "Book this installer"}
-      </Link>
+      {canBook && (
+        <Link
+          href="/order"
+          className="mt-4 rounded-md bg-navy px-4 py-2.5 text-center font-semibold text-white hover:bg-navy-light"
+        >
+          {installPrice?.priceCents != null
+            ? `Book — install ${formatCents(installPrice.priceCents)}`
+            : "Book this installer"}
+        </Link>
+      )}
     </article>
   );
 }

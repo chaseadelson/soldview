@@ -14,10 +14,13 @@ import DemoBadge from "./DemoBadge";
 export default function MarketplaceClient({
   installers,
   live = false,
+  canBook = true,
 }: {
   installers: SeedInstaller[];
   /** True when the listings came from Supabase; false = labelled seed data. */
   live?: boolean;
+  /** False for installer/admin viewers — booking CTAs are agent-only. */
+  canBook?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [town, setTown] = useState("All towns");
@@ -124,7 +127,7 @@ export default function MarketplaceClient({
       </p>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         {results.map((i) => (
-          <InstallerCard key={i.id} installer={i} />
+          <InstallerCard key={i.id} installer={i} canBook={canBook} />
         ))}
         {results.length === 0 && (
           <p className="rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
