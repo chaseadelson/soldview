@@ -20,9 +20,13 @@ export function StatusChip({ status }: { status: string }) {
 export default function JobListRow({
   job,
   showPrice = true,
+  removalAction = false,
 }: {
   job: LiveJob;
   showPrice?: boolean;
+  /** Agent orders only: a completed install gets a one-tap removal
+   *  shortcut that opens /order pre-filled from this job. */
+  removalAction?: boolean;
 }) {
   return (
     <li>
@@ -44,6 +48,16 @@ export default function JobListRow({
         </div>
         <StatusChip status={job.status} />
       </Link>
+      {removalAction && (
+        <div className="mt-1.5 pr-2 text-right">
+          <Link
+            href={`/order?removalOf=${job.id}`}
+            className="text-sm font-semibold text-accent hover:underline"
+          >
+            Request removal →
+          </Link>
+        </div>
+      )}
     </li>
   );
 }

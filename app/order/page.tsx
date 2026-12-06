@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
-import OrderFlow from "@/components/OrderFlow";
+import OrderFlow, { type OrderFlowInitial } from "@/components/OrderFlow";
 import { getCurrentRole, roleHome } from "@/lib/auth";
-import { getMarketplaceInstallers } from "@/lib/data";
+import { getJobDetail, getMarketplaceInstallers } from "@/lib/data";
+import { splitComposedNotes } from "@/lib/quickOrder";
 import { seedInstallers } from "@/lib/seed";
 import {
   createServerClient,
@@ -16,8 +17,19 @@ import {
  * are routed to /login with a return path, other roles to their own
  * dashboard — and the installer picker reads live installer_profiles
  * (an empty database means open-board only, never fake installers).
+ *
+ * ?removalOf=<job id> (one-tap install → removal): when the id names
+ * one of the agent's OWN completed installations, the flow opens as a
+ * removal draft pre-filled from that job — same property, sign and
+ * placement notes, same installer by default. Anything else (not the
+ * agent's job, not an install, not completed, RLS hides it) simply
+ * opens the plain flow.
  */
-export default async function OrderPage() {
+export default async function OrderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ removalOf?: string }>;
+}) {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
@@ -37,10 +49,41 @@ export default async function OrderPage() {
   if (role !== "agent") redirect(roleHome[role]);
 
   const { installers, live } = await getMarketplaceInstallers();
+  const picker = live ? installers : [];
+
+  let initial: OrderFlowInitial | undefined;
+  const { removalOf } = await searchParams;
+  if (removalOf) {
+    const source = await getJobDetail(removalOf);
+    if (
+      source &&
+      source.isAgent &&
+      source.service === "installation" &&
+      source.status === "completed"
+    ) {
+      const { notes, equipment } = splitComposedNotes(source.notes);
+      initial = {
+        service: "removal",
+        address: source.address,
+        city: source.city,
+        zip: source.zip ?? undefined,
+        notes,
+        equipment:
+          equipment.length > 0 ? equipment : ["Vinyl post", "Sign panel"],
+        installerId:
+          source.installerId &&
+          picker.some((i) => i.id === source.installerId)
+            ? source.installerId
+            : "open",
+        sourceJobId: source.id,
+        sourceJobLabel: `the install at ${source.address}, ${source.city}`,
+      };
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <OrderFlow installers={live ? installers : []} live />
+      <OrderFlow installers={picker} live initial={initial} />
     </div>
   );
 }

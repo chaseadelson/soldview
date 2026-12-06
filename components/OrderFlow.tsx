@@ -18,45 +18,111 @@
  * installer's published rate for the service, or the platform default
  * (lib/config jobPriceDefaults — installer #1's real rates) when the
  * installer hasn't published one.
+ *
+ * TWO DRAFT SOURCES pre-fill the same state (2026-12-06):
+ *  - "Book in one sentence": parseQuickOrder (lib/quickOrder.ts) turns
+ *    one typed/dictated sentence into a draft. Whatever the sentence
+ *    didn't say, the form asks for — it never guesses and never books.
+ *  - One-tap removal: /order?removalOf=<job id> arrives with the
+ *    completed install's property, equipment and notes copied in
+ *    (service flipped to removal, same installer by default). The new
+ *    job's first timeline entry links back to the original job.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Mic, Sparkles } from "lucide-react";
 import { formatCents, platformConfig, type ServiceId } from "@/lib/config";
+import {
+  ORDER_EQUIPMENT,
+  parseQuickOrder,
+  type QuickOrderDraft,
+} from "@/lib/quickOrder";
 import type { SeedInstaller } from "@/lib/seed";
 import { getBrowserClient } from "@/lib/supabase/client";
 import DemoBadge from "./DemoBadge";
 
-const EQUIPMENT = [
-  "Vinyl post",
-  "Sign panel",
-  "Sold rider",
-  "Open house rider",
-  "Solar light",
-  "Lockbox",
-] as const;
+/** Pre-fill for the flow — a removal copied from a completed install. */
+export interface OrderFlowInitial {
+  service?: ServiceId;
+  address?: string;
+  city?: string;
+  zip?: string;
+  date?: string;
+  notes?: string;
+  equipment?: string[];
+  installerId?: string;
+  /** Source job this draft was copied from (one-tap removal). */
+  sourceJobId?: string;
+  /** Human label for the source, e.g. "the install at 124 Magnolia Drive". */
+  sourceJobLabel?: string;
+}
 
 const STEPS = ["Service", "Property", "Equipment", "Installer", "Review"];
+
+// ── Dictation (Web Speech API, where the browser offers it) ────────────────
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: {
+    results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function speechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 export default function OrderFlow({
   installers,
   live,
+  initial,
 }: {
   installers: SeedInstaller[];
   live: boolean;
+  initial?: OrderFlowInitial;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [service, setService] = useState<ServiceId>("installation");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState<string>(platformConfig.coverage.coreTowns[0]);
-  const [zip, setZip] = useState("");
-  const [date, setDate] = useState("");
-  const [notes, setNotes] = useState("");
-  const [equipment, setEquipment] = useState<string[]>(["Vinyl post", "Sign panel"]);
-  const [installerId, setInstallerId] = useState<string>("open");
+  const [service, setService] = useState<ServiceId>(
+    initial?.service ?? "installation",
+  );
+  const [address, setAddress] = useState(initial?.address ?? "");
+  const [city, setCity] = useState<string>(
+    initial?.city ?? platformConfig.coverage.coreTowns[0],
+  );
+  const [zip, setZip] = useState(initial?.zip ?? "");
+  const [date, setDate] = useState(initial?.date ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [equipment, setEquipment] = useState<string[]>(
+    initial?.equipment ?? ["Vinyl post", "Sign panel"],
+  );
+  const [installerId, setInstallerId] = useState<string>(
+    initial?.installerId ?? "open",
+  );
+  const [quickText, setQuickText] = useState("");
+  const [quickDraft, setQuickDraft] = useState<QuickOrderDraft | null>(null);
+  const [canDictate, setCanDictate] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    setCanDictate(speechRecognitionCtor() !== null);
+  }, []);
   const [submitted, setSubmitted] = useState(false);
   const [createdJobId, setCreatedJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,6 +147,57 @@ export default function OrderFlow({
     setEquipment((prev) =>
       prev.includes(item) ? prev.filter((e) => e !== item) : [...prev, item],
     );
+  }
+
+  /**
+   * "Book in one sentence": parse the sentence into the same form
+   * state, then walk the agent to whatever the sentence didn't say —
+   * the property step when the address is missing (Continue stays
+   * disabled there until it's typed), the service step when no
+   * service was spotted, otherwise straight to Review. Nothing is
+   * booked from here; Confirm on the review step is the only submit.
+   */
+  function applyQuickDraft() {
+    const draft = parseQuickOrder(quickText);
+    setQuickDraft(draft);
+    if (draft.service) setService(draft.service);
+    if (draft.scheduledDate) setDate(draft.scheduledDate);
+    if (draft.address) setAddress(draft.address);
+    if (draft.city) setCity(draft.city);
+    if (draft.zip) setZip(draft.zip);
+    if (draft.equipment.length > 0) setEquipment(draft.equipment);
+    if (draft.placementNotes) setNotes(draft.placementNotes);
+    if (draft.missing.includes("address")) setStep(1);
+    else if (draft.missing.includes("service")) setStep(0);
+    else setStep(4);
+  }
+
+  function toggleDictation() {
+    const Ctor = speechRecognitionCtor();
+    if (!Ctor) return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((r) => r[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (transcript) {
+        setQuickText((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
   }
 
   async function confirmBooking() {
@@ -135,13 +252,17 @@ export default function OrderFlow({
       if (error) throw error;
 
       // First timeline entry. The hardened job_events policy (migration
-      // …00004) allows this: the agent is a party and the actor.
+      // …00004) allows this: the agent is a party and the actor. A
+      // one-tap removal draft links back to its source install here.
+      const postedNote = installer
+        ? `Job posted — sent to ${installer.businessName}`
+        : "Job posted to the open board";
       await supabase.from("job_events").insert({
         job_id: job.id,
         status: "requested",
-        note: installer
-          ? `Job posted — sent to ${installer.businessName}`
-          : "Job posted to the open board",
+        note: initial?.sourceJobId
+          ? `${postedNote}. Removal requested from job #${initial.sourceJobId.slice(0, 8)}`
+          : postedNote,
         actor_id: user.id,
       });
 
@@ -196,9 +317,100 @@ export default function OrderFlow({
         ))}
       </ol>
 
+      {initial?.sourceJobId && !submitted && (
+        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-navy/10">
+          <strong>Removal draft</strong> — copied from{" "}
+          {initial.sourceJobLabel ?? "the completed install"}: same
+          property, sign and placement notes, priced at the removal
+          rate. Review each step — you can send it to a different
+          installer, or the open board, in step 4.
+        </div>
+      )}
+
+      {quickDraft && !submitted && (
+        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-navy/10">
+          <strong>Drafted from your sentence:</strong>{" "}
+          {[
+            quickDraft.service
+              ? (platformConfig.services.find(
+                  (s) => s.id === quickDraft.service,
+                )?.label ?? quickDraft.service)
+              : "No service spotted",
+            quickDraft.scheduledDateLabel ?? "First available",
+            quickDraft.equipment.length > 0
+              ? quickDraft.equipment.join(" + ")
+              : null,
+            quickDraft.address
+              ? `${quickDraft.address}${quickDraft.city ? `, ${quickDraft.city}` : ""}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          {quickDraft.missing.length > 0 && (
+            <>
+              {" "}
+              <strong>Still needed:</strong>{" "}
+              {quickDraft.missing
+                .map((m) =>
+                  m === "address"
+                    ? "the property address"
+                    : "which service you need",
+                )
+                .join(" and ")}
+              .
+            </>
+          )}{" "}
+          Nothing is booked until you confirm on the review step.
+        </div>
+      )}
+
       <div className="mt-6 rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5 sm:p-6">
         {step === 0 && (
           <div>
+            <div className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-4">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Sparkles className="h-4 w-4 text-accent" aria-hidden />
+                Book in one sentence
+              </h3>
+              <p className="mt-1 text-sm text-navy/60">
+                Say the job the way you&apos;d say it at the listing —
+                we&apos;ll draft the order and ask about anything
+                that&apos;s missing. You review and edit before anything
+                is booked.
+              </p>
+              <textarea
+                className={`${inputCls} mt-3`}
+                rows={2}
+                value={quickText}
+                onChange={(e) => setQuickText(e.target.value)}
+                placeholder="Install my brokerage sign Friday. The HOA only allows posts inside the front mulch bed."
+                aria-label="Describe the job in one sentence"
+              />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={applyQuickDraft}
+                  disabled={!quickText.trim()}
+                  className="rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
+                >
+                  Draft my order
+                </button>
+                {canDictate && (
+                  <button
+                    type="button"
+                    onClick={toggleDictation}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-sm font-semibold ${
+                      listening
+                        ? "border-accent bg-accent text-white"
+                        : "border-navy/15"
+                    }`}
+                  >
+                    <Mic className="h-4 w-4" aria-hidden />
+                    {listening ? "Listening… tap to stop" : "Dictate"}
+                  </button>
+                )}
+              </div>
+            </div>
             <h2 className="font-semibold">What service do you need?</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
               {platformConfig.services.map((s) => (
@@ -301,7 +513,7 @@ export default function OrderFlow({
               Inventory) in production — assets get reserved against the job.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {EQUIPMENT.map((item) => {
+              {ORDER_EQUIPMENT.map((item) => {
                 const on = equipment.includes(item);
                 return (
                   <button

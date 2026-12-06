@@ -88,7 +88,14 @@ export default async function AgentOrdersPage() {
             ) : (
               <ul className="mt-3 space-y-3">
                 {group.jobs.map((job) => (
-                  <JobListRow key={job.id} job={job} />
+                  <JobListRow
+                    key={job.id}
+                    job={job}
+                    removalAction={
+                      group.title === "Completed" &&
+                      job.service === "installation"
+                    }
+                  />
                 ))}
               </ul>
             )}

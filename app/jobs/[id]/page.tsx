@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleSlash,
   Navigation,
+  PackageMinus,
   ShieldAlert,
   Star,
 } from "lucide-react";
@@ -555,6 +556,27 @@ function WatchStage({
           />
         </div>
       )}
+
+      {job.isAgent &&
+        job.service === "installation" &&
+        job.status === "completed" && (
+          <Link
+            href={`/order?removalOf=${job.id}`}
+            className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-navy px-6 text-base font-bold text-white shadow-lg shadow-navy/25 transition-transform duration-150 hover:bg-navy-light active:scale-[0.98]"
+          >
+            <PackageMinus className="h-5 w-5" aria-hidden />
+            Request removal
+          </Link>
+        )}
+      {job.isAgent &&
+        job.service === "installation" &&
+        job.status === "completed" && (
+          <p className="mt-3 px-1 text-center text-sm leading-relaxed text-navy/55">
+            One tap — the removal opens pre-filled from this install:
+            same property, sign and notes, same installer. You review
+            before it books.
+          </p>
+        )}
     </section>
   );
 }
