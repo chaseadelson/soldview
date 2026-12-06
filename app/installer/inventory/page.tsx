@@ -1,3 +1,4 @@
+import AssetScanner from "@/components/AssetScanner";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import InventoryManager from "@/components/InventoryManager";
@@ -40,6 +41,11 @@ export default async function InstallerInventoryPage() {
           <span className="text-xs text-navy/50">
             Sample inventory — controls activate with live data
           </span>
+        </div>
+      )}
+      {!demo && (
+        <div className="mb-4">
+          <AssetScanner mode="inventory" refreshMode="reload" />
         </div>
       )}
       <InventoryManager initialAssets={assets} demo={demo} />

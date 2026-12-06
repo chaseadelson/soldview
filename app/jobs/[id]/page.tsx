@@ -12,6 +12,7 @@ import {
   Star,
 } from "lucide-react";
 import AutoRefresh from "@/components/AutoRefresh";
+import AssetScanner from "@/components/AssetScanner";
 import JobActions from "@/components/JobActions";
 import JobMessaging, { type ThreadMessage } from "@/components/JobMessaging";
 import JobPhotos from "@/components/JobPhotos";
@@ -324,6 +325,13 @@ export default async function JobPage({
                 <div className="mt-6">
                   <JobPhotos {...photoProps} canUpload variant="stage" />
                 </div>
+                <div className="mt-6">
+                  <AssetScanner
+                    mode={job.service === "removal" ? "pickup" : "install"}
+                    jobId={job.id}
+                    jobAddress={`${job.address}, ${job.city}`}
+                  />
+                </div>
               </section>
             )}
 
@@ -350,6 +358,13 @@ export default async function JobPage({
                 </div>
                 <div className="mt-6">
                   <Receipt job={job} />
+                </div>
+                <div className="mt-6">
+                  <AssetScanner
+                    mode={job.service === "removal" ? "pickup" : "install"}
+                    jobId={job.id}
+                    jobAddress={`${job.address}, ${job.city}`}
+                  />
                 </div>
                 <Link
                   href="/installer/jobs"
