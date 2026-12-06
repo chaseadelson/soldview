@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import AutoRefresh from "@/components/AutoRefresh";
 import JobActions from "@/components/JobActions";
+import JobMessaging, { type ThreadMessage } from "@/components/JobMessaging";
 import JobPhotos from "@/components/JobPhotos";
 import JobStageActions from "@/components/JobStageActions";
+import { messageBody, messageKind } from "@/lib/jobMessages";
 import JobStepper from "@/components/JobStepper";
 import ReviewForm from "@/components/ReviewForm";
 import { roleHome } from "@/lib/auth";
@@ -181,6 +183,32 @@ export default async function JobPage({
     aiConfigured,
   };
 
+  // In-job messages live in job_events too (note prefixes, see
+  // lib/jobMessages) — keep them out of the lifecycle timeline.
+  const threadMessages: ThreadMessage[] = [];
+  const timelineEvents = job.events.filter((e) => {
+    const kind = messageKind(e.note);
+    if (!kind) return true;
+    threadMessages.push({
+      id: e.id,
+      kind,
+      body: messageBody(e.note),
+      actorLabel: e.actorLabel,
+      createdAt: e.createdAt,
+    });
+    return false;
+  });
+  const canRequestAccess =
+    job.isInstaller &&
+    [
+      "accepted",
+      "scheduled",
+      "en_route",
+      "arrived",
+      "in_progress",
+      "awaiting_photo_confirmation",
+    ].includes(job.status);
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
       {!runMode && <AutoRefresh />}
@@ -337,6 +365,23 @@ export default async function JobPage({
         )}
       </main>
 
+      {/* ── In-job messaging (round 2): access requests + replies ── */}
+      {(job.isAgent || job.isInstaller) &&
+        job.installerId &&
+        job.status !== "cancelled" && (
+          <div className="mx-5 mb-6">
+            <JobMessaging
+              jobId={job.id}
+              status={job.status}
+              viewer={job.isInstaller ? "installer" : "agent"}
+              businessName={job.installerBusiness}
+              address={`${job.address}, ${job.city}`}
+              messages={threadMessages}
+              canRequestAccess={canRequestAccess}
+            />
+          </div>
+        )}
+
       {/* ── Job details — on demand, never competing with the step ── */}
       <details className="group mx-5 mb-10 rounded-3xl bg-card shadow-[0_10px_32px_-16px_rgba(25,38,51,0.22)] ring-1 ring-navy/5">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-6 py-4 text-[15px] font-bold marker:hidden [&::-webkit-details-marker]:hidden">
@@ -393,19 +438,19 @@ export default async function JobPage({
 
           <div>
             <h3 className="text-sm font-bold">Timeline</h3>
-            {job.events.length === 0 ? (
+            {timelineEvents.length === 0 ? (
               <p className="mt-2 text-sm text-navy/60">
                 No timeline events yet — status changes will land here as
                 they happen.
               </p>
             ) : (
               <ol className="mt-3.5">
-                {job.events.map((event, i) => (
+                {timelineEvents.map((event, i) => (
                   <li
                     key={event.id}
                     className="relative flex gap-3 pb-5 last:pb-0"
                   >
-                    {i < job.events.length - 1 && (
+                    {i < timelineEvents.length - 1 && (
                       <span
                         className="absolute left-[5px] top-3 h-full w-px bg-navy/10"
                         aria-hidden

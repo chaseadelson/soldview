@@ -948,6 +948,10 @@ export async function getInstallerJobs(): Promise<InstallerJobsData | null> {
 
 export interface RouteStop extends LiveJob {
   zip: string | null;
+  /** Equipment the agent listed on the order (parsed back out of the
+   *  composed notes) — drives the routes morning load list. Equipment
+   *  TYPES only: jobs never name a specific asset id. */
+  equipment: string[];
 }
 
 /**
@@ -963,19 +967,23 @@ export async function getInstallerRouteStops(): Promise<RouteStop[] | null> {
 
   const { data } = await supabase
     .from("jobs")
-    .select(`${JOB_COLUMNS}, zip`)
+    .select(`${JOB_COLUMNS}, zip, notes`)
     .eq("installer_id", userId)
     .not("scheduled_date", "is", null)
     .neq("status", "cancelled")
     .order("scheduled_date", { ascending: true })
     .limit(100);
-  const rows = (data ?? []) as (JobRow & { zip: string | null })[];
+  const rows = (data ?? []) as (JobRow & {
+    zip: string | null;
+    notes: string | null;
+  })[];
   const agentNames = await profileNames(supabase, [
     ...new Set(rows.map((r) => r.agent_id)),
   ]);
   return rows.map((r) => ({
     ...toLiveJob(r, agentNames.get(r.agent_id) ?? "Agent"),
     zip: r.zip,
+    equipment: splitComposedNotes(r.notes).equipment,
   }));
 }
 

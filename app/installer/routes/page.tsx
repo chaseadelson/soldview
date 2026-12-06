@@ -1,9 +1,15 @@
 import { ExternalLink, Navigation } from "lucide-react";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
+import LoadList from "@/components/LoadList";
 import { StatusChip, serviceLabel } from "@/components/JobListRow";
 import { requireRole } from "@/lib/auth";
-import { getInstallerRouteStops, getMarketTodayIso, type RouteStop } from "@/lib/data";
+import {
+  getInstallerAssets,
+  getInstallerRouteStops,
+  getMarketTodayIso,
+  type RouteStop,
+} from "@/lib/data";
 import { installerNav } from "@/lib/nav";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -78,6 +84,7 @@ export default async function InstallerRoutesPage() {
   }
 
   const stops = (await getInstallerRouteStops()) ?? [];
+  const assets = (await getInstallerAssets()) ?? [];
   const today = getMarketTodayIso();
 
   const byDay = new Map<string, RouteStop[]>();
@@ -162,6 +169,7 @@ export default async function InstallerRoutesPage() {
                   </li>
                 ))}
               </ol>
+              <LoadList stops={dayStops} assets={assets} />
             </section>
           ))}
         </div>
