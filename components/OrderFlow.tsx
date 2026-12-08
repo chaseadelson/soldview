@@ -29,12 +29,25 @@
  *    job's first timeline entry links back to the original job.
  *  - Add a rider: /order?riderOf=<job id> — the same copy-over with
  *    the service flipped to riders (Signs currently out, round 2).
+ *
+ * INSTALL + REMOVAL BUNDLE (2026-12-06, lib/bundle.ts): when the
+ * chosen installer offers a bundle, an installation booking presents
+ * "Install only" vs "Install + Removal bundle" on the review step;
+ * the bundle price replaces the install price and the creation entry
+ * carries the bundle marker. A removal drafted from a bundled install
+ * whose included removal is still unused arrives bundleCovered and
+ * books at $0.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Mic, Sparkles } from "lucide-react";
+import {
+  BUNDLE_REDEMPTION_NOTE,
+  bundleCreationNote,
+  resolveBundlePriceCents,
+} from "@/lib/bundle";
 import { formatCents, platformConfig, type ServiceId } from "@/lib/config";
 import {
   ORDER_EQUIPMENT,
@@ -61,6 +74,12 @@ export interface OrderFlowInitial {
   sourceJobLabel?: string;
   /** Which follow-on this draft is — drives the banner + link-back note. */
   sourceKind?: "removal" | "rider";
+  /** Removal draft from a bundled install whose included removal is
+   *  still unused — the removal books at $0 (bundle redemption). */
+  bundleCovered?: boolean;
+  /** Removal draft from a bundled install whose included removal was
+   *  already booked — prices at the normal removal rate. */
+  bundleUsed?: boolean;
 }
 
 const STEPS = ["Service", "Property", "Equipment", "Installer", "Review"];
@@ -118,6 +137,7 @@ export default function OrderFlow({
   const [installerId, setInstallerId] = useState<string>(
     initial?.installerId ?? "open",
   );
+  const [takeBundle, setTakeBundle] = useState(false);
   const [quickText, setQuickText] = useState("");
   const [quickDraft, setQuickDraft] = useState<QuickOrderDraft | null>(null);
   const [canDictate, setCanDictate] = useState(false);
@@ -133,12 +153,41 @@ export default function OrderFlow({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const installer = installers.find((i) => i.id === installerId);
-  const priceCents = useMemo(() => {
+  /** The single-service price: the installer's published rate, or the
+   *  platform default when they haven't published one. */
+  const basePriceCents = useMemo(() => {
     const published =
       installer?.services.find((s) => s.service === service && !s.note)
         ?.priceCents ?? null;
     return published ?? platformConfig.jobPriceDefaults[service] ?? null;
   }, [installer, service]);
+  /** Bundle price offered by the chosen installer (installations
+   *  only) — null when no bundle is on the table. */
+  const bundlePriceCents = useMemo(
+    () =>
+      service === "installation" && installer
+        ? resolveBundlePriceCents(installer)
+        : null,
+    [installer, service],
+  );
+  const bundleApplies = takeBundle && bundlePriceCents != null;
+  /**
+   * This removal draft redeems a bundle's included removal: $0 —
+   * but only while the removal stays with the installer who sold
+   * the bundle (the draft's default). Sending it to a different
+   * installer or the open board prices it at the removal rate.
+   */
+  const bundleCovered =
+    initial?.sourceKind === "removal" &&
+    (initial?.bundleCovered ?? false) &&
+    initial?.installerId !== undefined &&
+    initial.installerId !== "open" &&
+    installerId === initial.installerId;
+  const priceCents = bundleCovered
+    ? 0
+    : bundleApplies
+      ? bundlePriceCents
+      : basePriceCents;
   const priceIsInstallerRate =
     installer?.services.some(
       (s) => s.service === service && !s.note && s.priceCents != null,
@@ -257,16 +306,25 @@ export default function OrderFlow({
 
       // First timeline entry. The hardened job_events policy (migration
       // …00004) allows this: the agent is a party and the actor. A
-      // one-tap removal draft links back to its source install here.
+      // one-tap removal draft links back to its source install here;
+      // a bundled install records its entitlement here too (the
+      // bundle marker — lib/bundle.ts), and a bundle-covered removal
+      // records its redemption.
       const postedNote = installer
         ? `Job posted — sent to ${installer.businessName}`
         : "Job posted to the open board";
+      let creationNote = initial?.sourceJobId
+        ? `${postedNote}. ${initial.sourceKind === "rider" ? "Rider" : "Removal"} requested from job #${initial.sourceJobId.slice(0, 8)}`
+        : postedNote;
+      if (bundleCovered) {
+        creationNote = `${creationNote} ${BUNDLE_REDEMPTION_NOTE}`;
+      } else if (bundleApplies && bundlePriceCents != null) {
+        creationNote = `${postedNote}. ${bundleCreationNote(bundlePriceCents)}`;
+      }
       await supabase.from("job_events").insert({
         job_id: job.id,
         status: "requested",
-        note: initial?.sourceJobId
-          ? `${postedNote}. ${initial.sourceKind === "rider" ? "Rider" : "Removal"} requested from job #${initial.sourceJobId.slice(0, 8)}`
-          : postedNote,
+        note: creationNote,
         actor_id: user.id,
       });
 
@@ -331,12 +389,29 @@ export default function OrderFlow({
               step — you can send it to a different installer, or the
               open board, in step 4.
             </>
+          ) : bundleCovered ? (
+            <>
+              <strong>Removal draft — covered by the bundle.</strong>{" "}
+              Copied from {initial.sourceJobLabel ?? "the completed install"}:
+              same property, sign and placement notes. This install was
+              booked as an install + removal bundle, so this removal is
+              included — <strong>$0</strong> while it stays with the same
+              installer (step 4). Review each step before it books.
+            </>
           ) : (
             <>
               <strong>Removal draft</strong> — copied from{" "}
               {initial.sourceJobLabel ?? "the completed install"}: same
               property, sign and placement notes, priced at the removal
-              rate. Review each step — you can send it to a different
+              rate.
+              {initial.bundleUsed && (
+                <>
+                  {" "}
+                  This install&apos;s bundle removal was already booked,
+                  so this one prices at the standard removal rate.
+                </>
+              )}{" "}
+              Review each step — you can send it to a different
               installer, or the open board, in step 4.
             </>
           )}
@@ -583,6 +658,10 @@ export default function OrderFlow({
               {installers
                 .filter((i) => i.coverageTowns.includes(city))
                 .map((i) => {
+                  const bundleCents =
+                    service === "installation"
+                      ? resolveBundlePriceCents(i)
+                      : null;
                   const meta = [
                     i.reviewCount > 0
                       ? `${i.rating.toFixed(1)}★ (${i.reviewCount})`
@@ -590,6 +669,9 @@ export default function OrderFlow({
                     i.onTimePct != null ? `${i.onTimePct}% on time` : null,
                     i.responseTime ? `responds ${i.responseTime}` : null,
                     i.availableThisWeek ? "available this week" : "booked out",
+                    bundleCents != null
+                      ? `bundle ${formatCents(bundleCents)} incl. removal`
+                      : null,
                   ]
                     .filter(Boolean)
                     .join(" · ");
@@ -624,6 +706,52 @@ export default function OrderFlow({
         {step === 4 && (
           <div>
             <h2 className="font-semibold">Review and book</h2>
+            {service === "installation" &&
+              installer &&
+              bundlePriceCents != null && (
+                <div className="mt-4">
+                  <h3 className="text-sm font-semibold">
+                    Install only, or bundle the removal?
+                  </h3>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setTakeBundle(false)}
+                      className={`rounded-lg border p-3.5 text-left ${
+                        !takeBundle
+                          ? "border-accent bg-accent/5 ring-1 ring-accent"
+                          : "border-navy/10 hover:border-navy/30"
+                      }`}
+                    >
+                      <span className="font-semibold">Install only</span>
+                      <span className="mt-0.5 block text-sm text-navy/60">
+                        {basePriceCents != null
+                          ? formatCents(basePriceCents)
+                          : "Quoted on acceptance"}{" "}
+                        — the removal is booked and priced separately
+                        later
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTakeBundle(true)}
+                      className={`rounded-lg border p-3.5 text-left ${
+                        takeBundle
+                          ? "border-accent bg-accent/5 ring-1 ring-accent"
+                          : "border-navy/10 hover:border-navy/30"
+                      }`}
+                    >
+                      <span className="font-semibold">
+                        Install + Removal bundle
+                      </span>
+                      <span className="mt-0.5 block text-sm text-navy/60">
+                        {formatCents(bundlePriceCents)} — the removal is
+                        included when you need it
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
             <dl className="mt-4 space-y-2.5 text-sm">
               {[
                 ["Service", serviceLabel],
@@ -633,9 +761,13 @@ export default function OrderFlow({
                 ["Installer", installer ? installer.businessName : "Open board"],
                 [
                   "Price",
-                  priceCents
-                    ? `${formatCents(priceCents)} (${priceIsInstallerRate ? "installer rate" : "Soldview standard rate"})`
-                    : "Quoted on acceptance",
+                  bundleCovered
+                    ? "$0 — covered by the install bundle"
+                    : bundleApplies && priceCents != null
+                      ? `${formatCents(priceCents)} (install + removal bundle)`
+                      : priceCents
+                        ? `${formatCents(priceCents)} (${priceIsInstallerRate ? "installer rate" : "Soldview standard rate"})`
+                        : "Quoted on acceptance",
                 ],
                 ["Notes", notes || "—"],
               ].map(([k, v]) => (

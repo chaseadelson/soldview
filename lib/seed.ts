@@ -39,6 +39,16 @@ export interface SeedInstaller {
   serviceRadiusMiles: number;
   availableThisWeek: boolean;
   services: SeedServicePrice[];
+  /**
+   * The installer's optional install + removal bundle price (cents):
+   * one price covering an installation and its later removal. Null /
+   * unset = no bundle offered. In live mode this comes from
+   * installer_profiles.bundle_price_cents (migration 20261206000006);
+   * installer #1 (Chase) leaves it unset here and resolves to the
+   * config fallback instead (lib/config installerOneBundleCents).
+   * Resolution: lib/bundle.ts resolveBundlePriceCents.
+   */
+  bundlePriceCents?: number | null;
   inventorySummary: string;
 }
 

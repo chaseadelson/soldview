@@ -22,6 +22,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { noteLinksRemovalToInstall, notesShowBundle } from "./bundle";
 import { platformConfig, type JobStatusId, type ServiceId } from "./config";
 import { splitComposedNotes } from "./quickOrder";
 import type { UserRole } from "./roles";
@@ -265,6 +266,24 @@ export async function getMarketplaceInstallers(): Promise<{
 
   const rows = data as InstallerProfileRow[];
   const ids = rows.map((r) => r.profile_id);
+
+  // Bundle prices live in their own column (migration 20261206000006)
+  // — read apart, like the AI photo-check columns, so a not-yet-applied
+  // migration degrades to "no bundle offered" instead of breaking the
+  // whole marketplace query.
+  const bundleByInstaller = new Map<string, number>();
+  const { data: bundleRows } = await supabase
+    .from("installer_profiles")
+    .select("profile_id, bundle_price_cents")
+    .in("profile_id", ids);
+  for (const r of (bundleRows ?? []) as {
+    profile_id: string;
+    bundle_price_cents: number | null;
+  }[]) {
+    if (r.bundle_price_cents != null) {
+      bundleByInstaller.set(r.profile_id, r.bundle_price_cents);
+    }
+  }
   // Owner names come from public_profiles (see profileNames) — the
   // hardened profiles RLS no longer allows embedding the full row.
   const ownerNames = await profileNames(supabase, ids);
@@ -314,6 +333,7 @@ export async function getMarketplaceInstallers(): Promise<{
       serviceRadiusMiles: row.service_radius_miles ?? 0,
       availableThisWeek: row.available,
       services: row.services.map((service) => ({ service, priceCents: null })),
+      bundlePriceCents: bundleByInstaller.get(row.profile_id) ?? null,
       inventorySummary: "",
     };
   });
@@ -537,6 +557,36 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
   };
 }
 
+/**
+ * Has a removal already been booked against this install? Derived —
+ * never stored: a non-cancelled removal job of the same agent whose
+ * creation timeline entry links back to the install ("Removal
+ * requested from job #xxxxxxxx", written by the one-tap flow). This
+ * is what makes a bundle's included removal single-use.
+ */
+async function removalBookedForInstall(
+  supabase: SupabaseClient,
+  agentId: string,
+  installJobId: string,
+): Promise<boolean> {
+  const { data: removalRows } = await supabase
+    .from("jobs")
+    .select("id")
+    .eq("agent_id", agentId)
+    .eq("service", "removal")
+    .neq("status", "cancelled");
+  const ids = ((removalRows ?? []) as { id: string }[]).map((r) => r.id);
+  if (ids.length === 0) return false;
+  const { data: linkEvents } = await supabase
+    .from("job_events")
+    .select("note")
+    .in("job_id", ids)
+    .eq("status", "requested");
+  return ((linkEvents ?? []) as { note: string | null }[]).some((e) =>
+    noteLinksRemovalToInstall(e.note, installJobId),
+  );
+}
+
 // ── Job detail (Soldview Track) ─────────────────────────────────────────────
 
 export interface JobEventItem {
@@ -560,6 +610,12 @@ export interface JobDetail {
   scheduledDate: string;
   scheduledDateIso: string | null;
   priceCents: number | null;
+  /** Booked as an install + removal bundle (the creation timeline
+   *  entry carries the bundle marker — lib/bundle.ts). */
+  bundle: boolean;
+  /** The bundle's included removal has already been booked (derived
+   *  from the removal link-back; the entitlement is single-use). */
+  bundleRemovalBooked: boolean;
   notes: string | null;
   completionNotes: string | null;
   beforePhotoPath: string | null;
@@ -674,6 +730,19 @@ export async function getJobDetail(jobId: string): Promise<JobDetail | null> {
 
   const review = ((reviewRows ?? []) as { rating: number; text: string | null }[])[0];
 
+  // Bundle entitlement (lib/bundle.ts): the marker rides the creation
+  // timeline entry; redemption is derived from the removal link-back.
+  const bundle =
+    job.service === "installation" &&
+    notesShowBundle(
+      ((eventRows ?? []) as { status: JobStatusId; note: string | null }[])
+        .filter((e) => e.status === "requested")
+        .map((e) => e.note),
+    );
+  const bundleRemovalBooked = bundle
+    ? await removalBookedForInstall(supabase, job.agent_id, job.id)
+    : false;
+
   return {
     id: job.id,
     agentId: job.agent_id,
@@ -686,6 +755,8 @@ export async function getJobDetail(jobId: string): Promise<JobDetail | null> {
     scheduledDate: formatJobDate(job.scheduled_date),
     scheduledDateIso: job.scheduled_date,
     priceCents: job.price_cents,
+    bundle,
+    bundleRemovalBooked,
     notes: job.notes,
     completionNotes: job.completion_notes,
     beforePhotoPath: job.before_photo_url,
@@ -737,6 +808,10 @@ export interface InstallerSettingsData {
   serviceRadiusMiles: number | null;
   available: boolean;
   bio: string | null;
+  /** Install + removal bundle price (cents); null = not offered.
+   *  Lives in its own column (migration 20261206000006) and reads as
+   *  null until that migration is applied. */
+  bundlePriceCents: number | null;
 }
 
 export interface AgentSettingsData {
@@ -765,6 +840,18 @@ export async function getInstallerSettings(): Promise<InstallerSettingsData | nu
       .maybeSingle(),
   ]);
   if (!profile || !storefront) return null;
+
+  // Bundle price: separate query (migration 20261206000006) so an
+  // unapplied migration reads as "no bundle offered", never an error.
+  const { data: bundleRow } = await supabase
+    .from("installer_profiles")
+    .select("bundle_price_cents")
+    .eq("profile_id", userId)
+    .maybeSingle();
+  const bundlePriceCents =
+    (bundleRow as { bundle_price_cents: number | null } | null)
+      ?.bundle_price_cents ?? null;
+
   const p = profile as { name: string; phone: string | null };
   const s = storefront as {
     business_name: string;
@@ -785,6 +872,7 @@ export async function getInstallerSettings(): Promise<InstallerSettingsData | nu
     serviceRadiusMiles: s.service_radius_miles,
     available: s.available,
     bio: s.bio,
+    bundlePriceCents,
   };
 }
 
@@ -1070,6 +1158,11 @@ export interface SignOut {
   installedDate: string;
   /** A proof photo is on file (its private URL stays on the job page). */
   hasProofPhoto: boolean;
+  /** Booked as an install + removal bundle — its removal is included. */
+  bundle: boolean;
+  /** The bundle's included removal has already been booked (derived
+   *  from the removal link-back; the entitlement is single-use). */
+  bundleRemovalBooked: boolean;
 }
 
 interface SignRow extends JobRow {
@@ -1168,9 +1261,53 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
     ),
   ]);
 
+  // Bundle state per install (lib/bundle.ts): the marker rides the
+  // install's creation entry; "booked" derives from ANY non-cancelled
+  // removal linking back — including one still in flight, which is
+  // exactly the double-redemption case the badge must show as used.
+  const { data: creationEvents } = await supabase
+    .from("job_events")
+    .select("job_id, note")
+    .in(
+      "job_id",
+      stillOut.map((r) => r.id),
+    )
+    .eq("status", "requested");
+  const bundleInstallIds = new Set<string>();
+  for (const e of (creationEvents ?? []) as {
+    job_id: string;
+    note: string | null;
+  }[]) {
+    if (e.note && notesShowBundle([e.note])) bundleInstallIds.add(e.job_id);
+  }
+  const bookedPrefixes = new Set<string>();
+  if (bundleInstallIds.size > 0) {
+    const { data: allRemovalRows } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("agent_id", userId)
+      .eq("service", "removal")
+      .neq("status", "cancelled");
+    const allRemovalIds = ((allRemovalRows ?? []) as { id: string }[]).map(
+      (r) => r.id,
+    );
+    if (allRemovalIds.length > 0) {
+      const { data: bookedEvents } = await supabase
+        .from("job_events")
+        .select("note")
+        .in("job_id", allRemovalIds)
+        .eq("status", "requested");
+      for (const e of (bookedEvents ?? []) as { note: string | null }[]) {
+        const m = e.note?.match(/Removal requested from job #([0-9a-f]{8})/i);
+        if (m) bookedPrefixes.add(m[1].toLowerCase());
+      }
+    }
+  }
+
   return stillOut.map((r) => {
     const { notes, equipment } = splitComposedNotes(r.notes);
     const completedIso = completedAt.get(r.id);
+    const bundle = bundleInstallIds.has(r.id);
     return {
       job: toLiveJob(
         r,
@@ -1185,6 +1322,9 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
         ? formatJobDate(completedIso.slice(0, 10))
         : formatJobDate(r.scheduled_date),
       hasProofPhoto: Boolean(r.before_photo_url || r.after_photo_url),
+      bundle,
+      bundleRemovalBooked:
+        bundle && bookedPrefixes.has(r.id.slice(0, 8).toLowerCase()),
     };
   });
 }

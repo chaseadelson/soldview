@@ -85,6 +85,11 @@ export default async function OrderPage({
             sourceJobId: source.id,
             sourceJobLabel,
             sourceKind: "removal",
+            // Bundle redemption: a bundled install whose included
+            // removal hasn't been booked yet redeems at $0; once it
+            // has, the draft prices at the normal removal rate.
+            bundleCovered: source.bundle && !source.bundleRemovalBooked,
+            bundleUsed: source.bundle && source.bundleRemovalBooked,
           }
         : {
             service: "riders",

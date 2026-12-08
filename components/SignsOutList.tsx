@@ -48,9 +48,21 @@ export default function SignsOutList({
                 {sign.job.partyLabel ? ` · ${sign.job.partyLabel}` : ""}
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-              Sign out
-            </span>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                Sign out
+              </span>
+              {sign.bundle &&
+                (sign.bundleRemovalBooked ? (
+                  <span className="rounded-full bg-navy/10 px-2.5 py-1 text-xs font-semibold text-navy/60">
+                    Removal included · booked
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white">
+                    Removal included
+                  </span>
+                ))}
+            </div>
           </div>
 
           <p className="mt-2 flex items-center gap-1.5 text-sm text-navy/60">

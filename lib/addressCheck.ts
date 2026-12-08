@@ -22,6 +22,7 @@
  * Pure functions — the same inputs always produce the same text.
  */
 
+import { resolveBundlePriceCents } from "./bundle";
 import { formatCents, platformConfig, type ServiceId } from "./config";
 import type { SeedInstaller } from "./seed";
 
@@ -66,6 +67,9 @@ export interface AddressCheckResult {
   priceCents: number | null;
   /** Where the price came from — drives the wording. */
   priceSource: "installer" | "standard" | "quote";
+  /** Install + removal bundle price when this installer offers one
+   *  for an installation check; null otherwise (never invented). */
+  bundlePriceCents: number | null;
   /** The installer's accepting-jobs flag. */
   accepting: boolean;
   /** One-line verdict, e.g. "Covers Winter Garden · $75 · accepting jobs". */
@@ -111,6 +115,16 @@ export function checkInstallerForAddress(
   const accepting = installer.availableThisWeek;
   const bookable = coversTown && offersService;
 
+  // The bundle only exists for installations, and only when the
+  // installer actually offers one (their setting, or installer #1's
+  // config fallback — lib/bundle.ts).
+  const bundlePriceCents =
+    service === "installation" ? resolveBundlePriceCents(installer) : null;
+  const bundleText =
+    bundlePriceCents != null
+      ? ` They also offer an install + removal bundle at ${formatCents(bundlePriceCents)} — book the install as the bundle and the later removal is included.`
+      : "";
+
   const priceText =
     priceCents != null
       ? priceSource === "installer"
@@ -127,7 +141,8 @@ export function checkInstallerForAddress(
     explanation =
       `${installer.businessName} covers ${town} and offers ${serviceLabel.toLowerCase()} — ${priceText}. ` +
       `${availabilityText}. The appointment window itself is confirmed at booking: ` +
-      `${installer.businessName} doesn't publish live calendar windows, so the exact day is agreed when the job is accepted.`;
+      `${installer.businessName} doesn't publish live calendar windows, so the exact day is agreed when the job is accepted.` +
+      bundleText;
   } else if (!coversTown && !offersService) {
     explanation =
       `${installer.businessName} doesn't list ${town} in their coverage and doesn't offer ${serviceLabel.toLowerCase()}. ` +
@@ -146,6 +161,9 @@ export function checkInstallerForAddress(
     coversTown ? `Covers ${town}` : `Doesn't cover ${town}`,
     offersService ? serviceLabel : `No ${serviceLabel.toLowerCase()}`,
     priceCents != null ? formatCents(priceCents) : "Quote on acceptance",
+    ...(bundlePriceCents != null
+      ? [`${formatCents(bundlePriceCents)} bundle incl. removal`]
+      : []),
     accepting ? "Accepting jobs" : "Booked out",
   ].join(" · ");
 
@@ -159,6 +177,7 @@ export function checkInstallerForAddress(
     bookable,
     priceCents,
     priceSource,
+    bundlePriceCents,
     accepting,
     headline,
     explanation,

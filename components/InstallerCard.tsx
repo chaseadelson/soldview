@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, Clock, MapPin, Star, Timer } from "lucide-react";
+import { resolveBundlePriceCents } from "@/lib/bundle";
 import type { SeedInstaller } from "@/lib/seed";
 import { formatCents, platformConfig } from "@/lib/config";
 
@@ -20,6 +21,7 @@ export default function InstallerCard({
   const installPrice = installer.services.find(
     (s) => s.service === "installation" && !s.note && s.priceCents != null,
   );
+  const bundlePrice = resolveBundlePriceCents(installer);
   return (
     <article className="flex flex-col rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
       <div className="flex items-start justify-between gap-3">
@@ -96,6 +98,17 @@ export default function InstallerCard({
             )}
           </li>
         ))}
+        {bundlePrice != null && (
+          <li className="flex justify-between">
+            <span>
+              Install + Removal bundle
+              <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent-dark">
+                Removal included
+              </span>
+            </span>
+            <span className="font-semibold">{formatCents(bundlePrice)}</span>
+          </li>
+        )}
       </ul>
 
       {canBook && (

@@ -165,6 +165,8 @@ function DemoAgentDashboard() {
       placementNotes: null,
       installedDate: j.scheduledDate,
       hasProofPhoto: false,
+      bundle: false,
+      bundleRemovalBooked: false,
     }));
   return (
     <DashboardShell

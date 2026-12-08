@@ -95,6 +95,17 @@ export const platformConfig = {
     custom: null,
   } as Record<string, number | null>,
 
+  /**
+   * Installer #1's (Chase / Soldview) install + removal bundle, in
+   * cents: one price covering the install AND its later removal
+   * (Chase's stated example, 2026-12-06). This is the config fallback
+   * for installer #1 only — every other installer's bundle comes from
+   * their own storefront setting (installer_profiles.bundle_price_cents,
+   * migration 20261206000006) and is never invented. Resolution logic:
+   * lib/bundle.ts.
+   */
+  installerOneBundleCents: 7500,
+
   /** Mirrors the assets.status enum in the database. */
   assetStatuses: [
     "available",

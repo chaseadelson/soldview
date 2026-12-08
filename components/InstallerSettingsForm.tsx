@@ -37,8 +37,14 @@ export default function InstallerSettingsForm({
   );
   const [available, setAvailable] = useState(initial.available);
   const [bio, setBio] = useState(initial.bio ?? "");
+  const [bundlePrice, setBundlePrice] = useState(
+    initial.bundlePriceCents != null
+      ? String(initial.bundlePriceCents / 100)
+      : "",
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [bundleWarning, setBundleWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function toggleService(id: ServiceId) {
@@ -51,8 +57,21 @@ export default function InstallerSettingsForm({
     e.preventDefault();
     const supabase = getBrowserClient();
     if (!supabase) return;
+    // Bundle price: blank = not offered; otherwise whole dollars.
+    const bundleTrimmed = bundlePrice.trim();
+    const bundleCents = bundleTrimmed
+      ? Math.round(Number(bundleTrimmed) * 100)
+      : null;
+    if (
+      bundleTrimmed &&
+      (bundleCents == null || !Number.isFinite(bundleCents) || bundleCents < 0)
+    ) {
+      setError("Bundle price must be a dollar amount, or blank for no bundle.");
+      return;
+    }
     setBusy(true);
     setMessage(null);
+    setBundleWarning(null);
     setError(null);
     const {
       data: { user },
@@ -87,11 +106,25 @@ export default function InstallerSettingsForm({
         })
         .eq("profile_id", user.id),
     ]);
-    setBusy(false);
     const failure = profileRes.error ?? storefrontRes.error;
     if (failure) {
+      setBusy(false);
       setError(failure.message);
       return;
+    }
+    // The bundle price lives in its own column (migration
+    // 20261206000006) and saves separately, so a database that hasn't
+    // taken that update yet keeps every other setting saving — the
+    // bundle field just reports that it couldn't save yet.
+    const bundleRes = await supabase
+      .from("installer_profiles")
+      .update({ bundle_price_cents: bundleCents })
+      .eq("profile_id", user.id);
+    setBusy(false);
+    if (bundleRes.error) {
+      setBundleWarning(
+        "Everything else saved. The bundle price needs the latest database update before it can be saved — Hubert has the one-paste step.",
+      );
     }
     setMessage("Saved — your marketplace listing reflects this now.");
   }
@@ -151,6 +184,26 @@ export default function InstallerSettingsForm({
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="bio">Bio</label>
             <textarea id="bio" className={inputCls} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Two years posting signs across West Orange — same-day installs, photo proof on every job." />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelCls} htmlFor="bundle">
+              Install + Removal bundle <span className="text-navy/50">(optional)</span>
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-navy/50">$</span>
+              <input id="bundle" type="number" min="0" step="1" className={`${inputCls} pl-7`} value={bundlePrice} onChange={(e) => setBundlePrice(e.target.value)} placeholder="75" />
+            </div>
+            <p className="mt-1 text-sm text-navy/50">
+              One price covering an install AND its later removal —
+              agents can pick it when they book, or book the install
+              alone. The removal books at $0 against the bundle. Leave
+              blank if you don&apos;t offer a bundle.
+            </p>
+            {bundleWarning && (
+              <p className="mt-2 rounded-md bg-accent/10 p-3 text-sm text-accent-dark ring-1 ring-accent/30">
+                {bundleWarning}
+              </p>
+            )}
           </div>
         </div>
       </section>

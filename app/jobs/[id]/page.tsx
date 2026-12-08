@@ -71,6 +71,11 @@ function DetailRows({ job }: { job: JobDetail }) {
         ? formatCents(job.priceCents)
         : "Quoted on acceptance",
     ],
+    ...(job.bundle
+      ? ([
+          ["Pricing", "Install + Removal bundle — removal included"],
+        ] as [string, string][])
+      : []),
     ["Agent", job.agentName ?? "—"],
     [
       "Installer",
@@ -632,9 +637,11 @@ function WatchStage({
         job.service === "installation" &&
         job.status === "completed" && (
           <p className="mt-3 px-1 text-center text-sm leading-relaxed text-navy/55">
-            One tap — the removal opens pre-filled from this install:
-            same property, sign and notes, same installer. You review
-            before it books.
+            {job.bundle && !job.bundleRemovalBooked
+              ? "This install was booked as an install + removal bundle — the removal is included, so requesting it books at $0. Same property, sign and notes, pre-filled for your review."
+              : job.bundle && job.bundleRemovalBooked
+                ? "This install's bundle removal has already been booked. A new removal opens pre-filled as usual, at the standard removal rate."
+                : "One tap — the removal opens pre-filled from this install: same property, sign and notes, same installer. You review before it books."}
           </p>
         )}
     </section>
