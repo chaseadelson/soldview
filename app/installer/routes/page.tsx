@@ -1,4 +1,4 @@
-import { ExternalLink, Navigation } from "lucide-react";
+import { Navigation } from "lucide-react";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import LoadList from "@/components/LoadList";
@@ -10,14 +10,23 @@ import {
   getMarketTodayIso,
   type RouteStop,
 } from "@/lib/data";
+import { geocodeAddresses } from "@/lib/geocode";
 import { installerNav } from "@/lib/nav";
+import { planDayStops } from "@/lib/routeOptimize";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 /**
  * /installer/routes — the day plan: scheduled jobs grouped by day,
- * overdue first, today next, then upcoming. Each stop opens in Apple
- * Maps (Chase is on iPhone); each day with 2+ stops gets a full-route
- * link chaining the stops.
+ * overdue first, today next, then upcoming.
+ *
+ * Navigation stage 1 (v2.8): each multi-stop day is reordered into an
+ * efficient driving order (keyless geocoding + nearest-neighbor/2-opt
+ * in lib/routeOptimize.ts) and labeled "Optimized order"; if any
+ * address can't be geocoded the day keeps its scheduled order and is
+ * labeled as such — no distances or ETAs are ever shown or invented.
+ * Each stop gets a primary Navigate button (Apple Maps directions —
+ * Chase is on iPhone) and each day a Start route link chaining the
+ * stops in the planned order.
  */
 
 function fullAddress(stop: RouteStop): string {
@@ -95,7 +104,22 @@ export default async function InstallerRoutesPage() {
     byDay.set(stop.scheduledDateIso, list);
   }
   // Ascending by date puts overdue days first, then today, then future.
-  const days = [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  const rawDays = [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+
+  // Navigation stage 1: geocode the addresses of multi-stop days once
+  // (shared cache), then plan each day's order. Days whose addresses
+  // don't all geocode stay in scheduled order — see planDayStops.
+  const addressesToGeocode = rawDays
+    .filter(([, dayStops]) => dayStops.length > 1)
+    .flatMap(([, dayStops]) => dayStops.map(fullAddress));
+  const geocoded =
+    addressesToGeocode.length > 0
+      ? await geocodeAddresses(addressesToGeocode)
+      : new Map<string, { lat: number; lon: number } | null>();
+  const days = rawDays.map(([iso, dayStops]) => ({
+    iso,
+    plan: planDayStops(dayStops, fullAddress, geocoded),
+  }));
 
   return (
     <DashboardShell
@@ -111,7 +135,7 @@ export default async function InstallerRoutesPage() {
         </p>
       ) : (
         <div className="space-y-8">
-          {days.map(([iso, dayStops]) => (
+          {days.map(({ iso, plan }) => (
             <section key={iso}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-bold">
@@ -121,21 +145,38 @@ export default async function InstallerRoutesPage() {
                       Overdue
                     </span>
                   )}
+                  {plan.stops.length > 1 &&
+                    (plan.optimized ? (
+                      <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                        Optimized order
+                      </span>
+                    ) : (
+                      <span className="ml-2 rounded-full bg-navy/5 px-2 py-0.5 text-xs font-semibold text-navy/60 ring-1 ring-navy/10">
+                        Scheduled order
+                      </span>
+                    ))}
                 </h2>
-                {dayStops.length > 1 && (
+                {plan.stops.length > 1 && (
                   <a
-                    href={dayRouteUrl(dayStops)}
+                    href={dayRouteUrl(plan.stops)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex min-h-12 items-center gap-1.5 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light"
                   >
-                    <Navigation className="h-4 w-4" aria-hidden /> Open full
-                    route ({dayStops.length} stops)
+                    <Navigation className="h-4 w-4" aria-hidden /> Start
+                    route ({plan.stops.length} stops)
                   </a>
                 )}
               </div>
+              {plan.stops.length > 1 && (
+                <p className="mt-1 text-xs text-navy/50">
+                  {plan.optimized
+                    ? "Stops reordered to cut driving between them. It's a suggested order — your schedule wins if a stop has to happen at a set time."
+                    : "Stops are in scheduled order — we couldn't map every address, so nothing was reordered."}
+                </p>
+              )}
               <ol className="mt-3 space-y-3">
-                {dayStops.map((stop, i) => (
+                {plan.stops.map((stop, i) => (
                   <li
                     key={stop.id}
                     className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5"
@@ -161,15 +202,14 @@ export default async function InstallerRoutesPage() {
                       href={appleMapsUrl(stop)}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md border border-navy/15 px-4 py-2.5 text-sm font-semibold hover:bg-navy/5 sm:w-auto"
+                      className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 text-sm font-bold text-white hover:bg-accent/90 sm:w-auto"
                     >
-                      <ExternalLink className="h-4 w-4" aria-hidden /> Open in
-                      Maps
+                      <Navigation className="h-4 w-4" aria-hidden /> Navigate
                     </a>
                   </li>
                 ))}
               </ol>
-              <LoadList stops={dayStops} assets={assets} />
+              <LoadList stops={plan.stops} assets={assets} />
             </section>
           ))}
         </div>
