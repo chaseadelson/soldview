@@ -60,21 +60,21 @@ export default async function LandingPage() {
   return (
     <div>
       {/* Hero */}
-      <section className="overflow-hidden bg-navy text-white">
-        {/* Masthead watermark — echoes the auth screens' Big Type
-            treatment, kept quiet so the headline still leads. */}
+      <section className="overflow-hidden bg-forest-deep text-white">
+        {/* Masthead watermark — the serif wordmark, kept quiet so the
+            headline still leads. */}
         <p
           aria-hidden
-          className="select-none whitespace-nowrap px-2 pt-8 text-center text-[clamp(4.5rem,15vw,10.5rem)] font-extrabold leading-[0.82] tracking-[-0.02em] text-white/10"
+          className="select-none whitespace-nowrap px-2 pt-8 text-center font-display text-[clamp(4.5rem,15vw,10.5rem)] font-semibold leading-[0.82] tracking-[-0.02em] text-white/10"
         >
           {platformConfig.brand.name}
         </p>
         <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:pb-24">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sage-mid">
             Your real estate signage network
           </p>
-          <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">
-            We Post. <span className="text-accent">You Sell.</span>
+          <h1 className="mt-4 max-w-2xl font-display text-4xl font-semibold leading-tight sm:text-5xl">
+            We Post. <span className="text-sage-mid">You Sell.</span>
           </h1>
           <p className="mt-4 max-w-xl text-lg text-white/80">
             Soldview is the marketplace for real-estate sign work. Agents find
@@ -84,13 +84,13 @@ export default async function LandingPage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/order"
-              className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 font-semibold text-white hover:bg-accent-dark"
+              className="inline-flex items-center gap-2 rounded-2xl bg-cream px-5 py-3 font-semibold text-forest-deep hover:bg-sand"
             >
               Book an installation <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/order"
-              className="inline-flex items-center gap-2 rounded-md border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
             >
               <Search className="h-4 w-4" /> Find an installer
             </Link>
@@ -104,7 +104,7 @@ export default async function LandingPage() {
 
       {/* How it works */}
       <section className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="text-2xl font-bold">How it works</h2>
+        <h2 className="font-display text-[1.65rem] font-semibold">How it works</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
             {
@@ -125,11 +125,11 @@ export default async function LandingPage() {
           ].map((s) => (
             <div
               key={s.title}
-              className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5"
+              className="rounded-[20px] bg-card p-5 shadow-sm ring-1 ring-line"
             >
               <s.icon className="h-6 w-6 text-accent" aria-hidden />
               <h3 className="mt-3 font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-navy/70">{s.text}</p>
+              <p className="mt-1 text-sm text-forest/70">{s.text}</p>
             </div>
           ))}
         </div>
@@ -142,8 +142,8 @@ export default async function LandingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-16">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold">Simple subscriptions</h2>
-            <p className="mt-1 text-sm text-navy/70">
+            <h2 className="font-display text-[1.65rem] font-semibold">Simple subscriptions</h2>
+            <p className="mt-1 text-sm text-forest/70">
               Both sides subscribe. {formatCents(pricing.perJobFeeCents)} per-job
               fee at launch — the subscription has to earn its keep.
               Founding members save {pricing.foundingDiscountPct}% at launch.
@@ -157,12 +157,12 @@ export default async function LandingPage() {
           {plans.map((plan) => (
             <div
               key={plan.name}
-              className="rounded-xl bg-card p-6 shadow-sm ring-1 ring-navy/5"
+              className="rounded-[20px] bg-card p-6 shadow-sm ring-1 ring-line"
             >
               <h3 className="text-lg font-bold">{plan.name}</h3>
-              <p className="text-sm text-navy/70">{plan.blurb}</p>
+              <p className="text-sm text-forest/70">{plan.blurb}</p>
               <p className="mt-4">
-                <span className="text-4xl font-extrabold">
+                <span className="font-display text-4xl font-semibold">
                   {formatCents(
                     applyFoundingDiscount(
                       plan.monthlyCents,
@@ -170,8 +170,8 @@ export default async function LandingPage() {
                     ),
                   )}
                 </span>
-                <span className="text-navy/60"> /mo founding price</span>{" "}
-                <span className="text-sm text-navy/50 line-through">
+                <span className="text-forest/60"> /mo founding price</span>{" "}
+                <span className="text-sm text-forest/50 line-through">
                   {formatCents(plan.monthlyCents)}
                 </span>
               </p>
@@ -188,7 +188,7 @@ export default async function LandingPage() {
               </ul>
               <Link
                 href="/signup"
-                className="mt-6 inline-block rounded-md bg-navy px-4 py-2.5 font-semibold text-white hover:bg-navy-light"
+                className="mt-6 inline-block rounded-md bg-forest px-4 py-2.5 font-semibold text-white hover:bg-forest-light"
               >
                 {plan.cta}
               </Link>

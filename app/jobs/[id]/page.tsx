@@ -52,7 +52,7 @@ const PHOTO_STATES: JobStatusId[] = [
 const TERMINAL: JobStatusId[] = ["cancelled", "disputed"];
 
 const cardShadow =
-  "shadow-[0_16px_44px_-18px_rgba(25,38,51,0.28)] ring-1 ring-navy/5";
+  "shadow-[0_16px_44px_-18px_rgba(29,70,52,0.28)] ring-1 ring-forest/5";
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
@@ -89,9 +89,9 @@ function DetailRows({ job }: { job: JobDetail }) {
       {rows.map(([k, v]) => (
         <div
           key={k}
-          className="flex items-baseline justify-between gap-6 border-b border-navy/5 py-3 last:border-0 last:pb-0 first:pt-0"
+          className="flex items-baseline justify-between gap-6 border-b border-forest/5 py-3 last:border-0 last:pb-0 first:pt-0"
         >
-          <dt className="shrink-0 text-sm text-navy/55">{k}</dt>
+          <dt className="shrink-0 text-sm text-forest/55">{k}</dt>
           <dd className="text-right text-[15px] font-semibold">{v}</dd>
         </div>
       ))}
@@ -104,7 +104,7 @@ function DetailRows({ job }: { job: JobDetail }) {
  *
  * The installer works the job as a sequence of full-screen stages,
  * DoorDash-style — one decision per screen, a dot-to-dot stepper
- * pinned in the navy band on top, the current step's action anchored
+ * pinned in the forest band on top, the current step's action anchored
  * to the bottom:
  *
  *   Stage 1 Accept   requested / awaiting_acceptance
@@ -138,7 +138,7 @@ export default async function JobPage({
     return (
       <div className="mx-auto max-w-xl px-5 py-10">
         <h1 className="text-2xl font-bold">Job detail</h1>
-        <p className="mt-3 rounded-3xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+        <p className="mt-3 rounded-3xl bg-card p-6 text-sm text-forest/70 ring-1 ring-forest/5">
           Job pages are live-data only — in demo mode there&apos;s no
           database behind this link. Connect Supabase and real jobs open
           here with their timeline, photos and actions.
@@ -220,7 +220,7 @@ export default async function JobPage({
       {!runMode && <AutoRefresh />}
 
       {/* ── Navy stage band: back link, service, dot-to-dot stepper ── */}
-      <header className="rounded-b-[28px] bg-navy px-5 pb-7 pt-5 text-white shadow-[0_18px_40px_-20px_rgba(25,38,51,0.55)]">
+      <header className="rounded-b-[28px] bg-forest-deep px-5 pb-7 pt-5 text-white shadow-[0_18px_40px_-20px_rgba(29,70,52,0.55)]">
         <div className="flex items-center justify-between gap-3">
           <Link
             href={backHref}
@@ -258,10 +258,10 @@ export default async function JobPage({
               job.status === "awaiting_acceptance") && (
               <section>
                 <Eyebrow>{canClaim ? "Open board" : "New job"}</Eyebrow>
-                <h1 className="mt-3 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight">
+                <h1 className="mt-3 text-[2.6rem] font-display font-semibold leading-[1.04] tracking-tight">
                   {job.address}
                 </h1>
-                <p className="mt-2 text-lg text-navy/55">
+                <p className="mt-2 text-lg text-forest/55">
                   {job.city}
                   {job.zip ? ` ${job.zip}` : ""}
                 </p>
@@ -270,7 +270,7 @@ export default async function JobPage({
                 >
                   <DetailRows job={job} />
                 </div>
-                <p className="mt-5 px-1 text-sm leading-relaxed text-navy/55">
+                <p className="mt-5 px-1 text-sm leading-relaxed text-forest/55">
                   {canClaim
                     ? "This job is on the open board. Claim it and it's yours — the agent sees you on it right away."
                     : "This job was sent to you. Accept it and it's on your route — the agent sees you on it right away."}
@@ -285,10 +285,10 @@ export default async function JobPage({
                 <Eyebrow>
                   {job.status === "en_route" ? "On the way" : "Heading out"}
                 </Eyebrow>
-                <h1 className="mt-3 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight">
+                <h1 className="mt-3 text-[2.6rem] font-display font-semibold leading-[1.04] tracking-tight">
                   {job.address}
                 </h1>
-                <p className="mt-2 text-lg text-navy/55">
+                <p className="mt-2 text-lg text-forest/55">
                   {job.city}
                   {job.zip ? ` ${job.zip}` : ""} · {job.scheduledDate}
                 </p>
@@ -296,7 +296,7 @@ export default async function JobPage({
                   href={mapsHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-7 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white px-6 text-base font-bold text-navy ring-2 ring-navy/80 transition-transform duration-150 active:scale-[0.98]"
+                  className="mt-7 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white px-6 text-base font-bold text-forest ring-2 ring-forest/80 transition-transform duration-150 active:scale-[0.98]"
                 >
                   <Navigation className="h-5 w-5" aria-hidden />
                   Open in Maps
@@ -306,7 +306,7 @@ export default async function JobPage({
                 >
                   <DetailRows job={job} />
                 </div>
-                <p className="mt-5 px-1 text-sm leading-relaxed text-navy/55">
+                <p className="mt-5 px-1 text-sm leading-relaxed text-forest/55">
                   {job.status === "en_route"
                     ? "When you pull up at the property, tap I've arrived — that's when the photo step opens."
                     : "Tap Start trip when you head out. The photo step stays closed until you're actually there."}
@@ -316,21 +316,26 @@ export default async function JobPage({
 
             {PHOTO_STATES.includes(job.status) && (
               <section>
-                <Eyebrow>At the property</Eyebrow>
-                <h1 className="mt-3 text-[2rem] font-extrabold leading-tight tracking-tight">
-                  You&apos;re here — take the photo
-                </h1>
-                <p className="mt-2.5 text-[15px] leading-relaxed text-navy/55">
+                {/* v3.0 camera card: the photo stage IS the camera —
+                    address + status overlaid, shutter in the control
+                    bar. QR scan and Access needed anchor to the
+                    sections below. */}
+                <JobPhotos
+                  {...photoProps}
+                  canUpload
+                  variant="stage"
+                  overlayAddress={job.address}
+                  overlayCity={`${job.city}${job.zip ? ` ${job.zip}` : ""}`}
+                  overlayStatusLabel={statusLabel(job.status)}
+                />
+                <p className="mt-4 px-1 text-sm leading-relaxed text-forest/55">
                   {job.service === "installation"
                     ? "One before photo is the proof for this install — uploading it finishes the job."
                     : job.service === "removal"
                       ? "One after photo is the proof for this removal — uploading it finishes the job."
                       : "One job photo is the proof — uploading it finishes the job."}
                 </p>
-                <div className="mt-6">
-                  <JobPhotos {...photoProps} canUpload variant="stage" />
-                </div>
-                <div className="mt-6">
+                <div id="qr-scan" className="mt-6 scroll-mt-24">
                   <AssetScanner
                     mode={job.service === "removal" ? "pickup" : "install"}
                     jobId={job.id}
@@ -343,17 +348,17 @@ export default async function JobPage({
             {job.status === "completed" && (
               <section className="flex flex-col">
                 <div className="flex flex-col items-center pt-2 text-center">
-                  <span className="flex h-24 w-24 items-center justify-center rounded-full bg-accent shadow-xl shadow-accent/30">
+                  <span className="flex h-24 w-24 items-center justify-center rounded-full bg-forest shadow-xl shadow-forest/25">
                     <Check
                       className="h-12 w-12 text-white"
                       strokeWidth={3}
                       aria-hidden
                     />
                   </span>
-                  <h1 className="mt-6 text-[2rem] font-extrabold tracking-tight">
+                  <h1 className="mt-6 text-[2rem] font-display font-semibold tracking-tight">
                     Job complete
                   </h1>
-                  <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-navy/55">
+                  <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-forest/55">
                     Nice work — the photo is the proof, and the agent can
                     see it now.
                   </p>
@@ -373,7 +378,7 @@ export default async function JobPage({
                 </div>
                 <Link
                   href="/installer/jobs"
-                  className="mt-7 flex min-h-14 w-full items-center justify-center rounded-2xl bg-navy px-6 text-lg font-bold text-white shadow-lg shadow-navy/25 transition-transform duration-150 hover:bg-navy-light active:scale-[0.98]"
+                  className="mt-7 flex min-h-14 w-full items-center justify-center rounded-2xl bg-forest px-6 text-lg font-bold text-white shadow-lg shadow-forest/25 transition-transform duration-150 hover:bg-forest-light active:scale-[0.98]"
                 >
                   Back to jobs
                 </Link>
@@ -389,7 +394,7 @@ export default async function JobPage({
       {(job.isAgent || job.isInstaller) &&
         job.installerId &&
         job.status !== "cancelled" && (
-          <div className="mx-5 mb-6">
+          <div id="job-messages" className="mx-5 mb-6 scroll-mt-24">
             <JobMessaging
               jobId={job.id}
               status={job.status}
@@ -403,11 +408,11 @@ export default async function JobPage({
         )}
 
       {/* ── Job details — on demand, never competing with the step ── */}
-      <details className="group mx-5 mb-10 rounded-3xl bg-card shadow-[0_10px_32px_-16px_rgba(25,38,51,0.22)] ring-1 ring-navy/5">
+      <details className="group mx-5 mb-10 rounded-3xl bg-card shadow-[0_10px_32px_-16px_rgba(29,70,52,0.22)] ring-1 ring-forest/5">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-6 py-4 text-[15px] font-bold marker:hidden [&::-webkit-details-marker]:hidden">
           Job details
           <ChevronDown
-            className="h-5 w-5 text-navy/40 transition-transform duration-300 group-open:rotate-180"
+            className="h-5 w-5 text-forest/40 transition-transform duration-300 group-open:rotate-180"
             aria-hidden
           />
         </summary>
@@ -417,7 +422,7 @@ export default async function JobPage({
           {job.notes && (
             <div>
               <h3 className="text-sm font-bold">Notes from the agent</h3>
-              <p className="mt-2 whitespace-pre-line rounded-2xl bg-cream p-4 text-sm leading-relaxed text-navy/80">
+              <p className="mt-2 whitespace-pre-line rounded-2xl bg-cream p-4 text-sm leading-relaxed text-forest/80">
                 {job.notes}
               </p>
             </div>
@@ -435,13 +440,13 @@ export default async function JobPage({
                 {[1, 2, 3, 4, 5].map((n) => (
                   <Star
                     key={n}
-                    className={`h-5 w-5 ${n <= job.review!.rating ? "fill-accent text-accent" : "text-navy/25"}`}
+                    className={`h-5 w-5 ${n <= job.review!.rating ? "fill-accent text-accent" : "text-forest/25"}`}
                     aria-hidden
                   />
                 ))}
               </div>
               {job.review.text && (
-                <p className="mt-2 text-sm text-navy/80">{job.review.text}</p>
+                <p className="mt-2 text-sm text-forest/80">{job.review.text}</p>
               )}
             </div>
           ) : (
@@ -459,7 +464,7 @@ export default async function JobPage({
           <div>
             <h3 className="text-sm font-bold">Timeline</h3>
             {timelineEvents.length === 0 ? (
-              <p className="mt-2 text-sm text-navy/60">
+              <p className="mt-2 text-sm text-forest/60">
                 No timeline events yet — status changes will land here as
                 they happen.
               </p>
@@ -472,7 +477,7 @@ export default async function JobPage({
                   >
                     {i < timelineEvents.length - 1 && (
                       <span
-                        className="absolute left-[5px] top-3 h-full w-px bg-navy/10"
+                        className="absolute left-[5px] top-3 h-full w-px bg-forest/10"
                         aria-hidden
                       />
                     )}
@@ -483,13 +488,13 @@ export default async function JobPage({
                     <div className="min-w-0">
                       <p className="text-sm font-semibold">
                         {statusLabel(event.status)}
-                        <span className="ml-2 font-normal text-navy/50">
+                        <span className="ml-2 font-normal text-forest/50">
                           {formatDateTime(event.createdAt)}
                           {event.actorLabel ? ` · ${event.actorLabel}` : ""}
                         </span>
                       </p>
                       {event.note && (
-                        <p className="mt-0.5 whitespace-pre-line text-sm text-navy/70">
+                        <p className="mt-0.5 whitespace-pre-line text-sm text-forest/70">
                           {event.note}
                         </p>
                       )}
@@ -594,10 +599,10 @@ function WatchStage({
       <Eyebrow>
         {job.address} · {job.city}
       </Eyebrow>
-      <h1 className="mt-3 text-[2rem] font-extrabold leading-tight tracking-tight">
+      <h1 className="mt-3 text-[2rem] font-display font-semibold leading-tight tracking-tight">
         {headline.title}
       </h1>
-      <p className="mt-2.5 text-[15px] leading-relaxed text-navy/55">
+      <p className="mt-2.5 text-[15px] leading-relaxed text-forest/55">
         {headline.sub}
       </p>
 
@@ -627,7 +632,7 @@ function WatchStage({
         job.status === "completed" && (
           <Link
             href={`/order?removalOf=${job.id}`}
-            className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-navy px-6 text-base font-bold text-white shadow-lg shadow-navy/25 transition-transform duration-150 hover:bg-navy-light active:scale-[0.98]"
+            className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-forest px-6 text-base font-bold text-white shadow-lg shadow-forest/25 transition-transform duration-150 hover:bg-forest-light active:scale-[0.98]"
           >
             <PackageMinus className="h-5 w-5" aria-hidden />
             Request removal
@@ -636,7 +641,7 @@ function WatchStage({
       {job.isAgent &&
         job.service === "installation" &&
         job.status === "completed" && (
-          <p className="mt-3 px-1 text-center text-sm leading-relaxed text-navy/55">
+          <p className="mt-3 px-1 text-center text-sm leading-relaxed text-forest/55">
             {job.bundle && !job.bundleRemovalBooked
               ? "This install was booked as an install + removal bundle — the removal is included, so requesting it books at $0. Same property, sign and notes, pre-filled for your review."
               : job.bundle && job.bundleRemovalBooked
@@ -653,22 +658,22 @@ function TerminalStage({ job }: { job: JobDetail }) {
   const cancelled = job.status === "cancelled";
   return (
     <section className="flex flex-col items-center pt-4 text-center">
-      <span className="flex h-24 w-24 items-center justify-center rounded-full bg-navy/5 ring-1 ring-navy/10">
+      <span className="flex h-24 w-24 items-center justify-center rounded-full bg-forest/5 ring-1 ring-forest/10">
         {cancelled ? (
-          <CircleSlash className="h-11 w-11 text-navy/45" aria-hidden />
+          <CircleSlash className="h-11 w-11 text-forest/45" aria-hidden />
         ) : (
-          <ShieldAlert className="h-11 w-11 text-navy/45" aria-hidden />
+          <ShieldAlert className="h-11 w-11 text-forest/45" aria-hidden />
         )}
       </span>
-      <h1 className="mt-6 text-[1.8rem] font-extrabold tracking-tight">
+      <h1 className="mt-6 text-[1.8rem] font-display font-semibold tracking-tight">
         {cancelled ? "This job was cancelled" : "This job is under review"}
       </h1>
-      <p className="mt-2.5 max-w-xs text-[15px] leading-relaxed text-navy/55">
+      <p className="mt-2.5 max-w-xs text-[15px] leading-relaxed text-forest/55">
         {cancelled
           ? "Nothing more to do here. The full record is in Job details below."
           : "A problem was reported on this job. It's being looked at — the timeline in Job details has the full story."}
       </p>
-      <p className="mt-5 text-sm font-semibold text-navy/70">
+      <p className="mt-5 text-sm font-semibold text-forest/70">
         {job.address} · {job.city}
       </p>
       {job.isAdmin && job.status === "disputed" && (
@@ -709,7 +714,7 @@ function Receipt({ job }: { job: JobDetail }) {
   return (
     <section className={`rounded-3xl bg-card p-6 ${cardShadow}`}>
       <h2 className="font-bold">Proof of service</h2>
-      <p className="mt-1 text-sm text-navy/60">
+      <p className="mt-1 text-sm text-forest/60">
         Digital receipt — the job photo is the proof of service;
         uploading it completed the job.
       </p>
@@ -717,15 +722,15 @@ function Receipt({ job }: { job: JobDetail }) {
         {rows.map(([k, v]) => (
           <div
             key={k}
-            className="flex justify-between gap-6 border-b border-navy/5 py-2.5 last:border-0 last:pb-0"
+            className="flex justify-between gap-6 border-b border-forest/5 py-2.5 last:border-0 last:pb-0"
           >
-            <dt className="text-sm text-navy/60">{k}</dt>
+            <dt className="text-sm text-forest/60">{k}</dt>
             <dd className="text-right text-sm font-medium">{v}</dd>
           </div>
         ))}
       </dl>
       {job.completionNotes && (
-        <p className="mt-3 whitespace-pre-line text-sm text-navy/80">
+        <p className="mt-3 whitespace-pre-line text-sm text-forest/80">
           <span className="font-semibold">Completion notes:</span>{" "}
           {job.completionNotes}
         </p>

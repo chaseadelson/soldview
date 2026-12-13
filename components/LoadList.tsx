@@ -2,7 +2,8 @@
  * Morning load list card for the routes page (agent experience
  * round 2). Server-rendered from the day's stops + the installer's
  * asset records. Works at the equipment-type level — jobs name types,
- * not specific assets — and the card says so.
+ * not specific assets — and the card says so. v3.0 styling: white
+ * card, sand rows, and the exceptions in the mocks' pale-gold strip.
  */
 
 import { AlertTriangle, PackageCheck, PackageOpen, Truck } from "lucide-react";
@@ -22,14 +23,14 @@ export default function LoadList({
   return (
     <section
       aria-label="Morning load list"
-      className="mt-4 rounded-xl bg-navy p-4 text-white shadow-sm"
+      className="mt-4 rounded-[20px] bg-card p-5 shadow-sm ring-1 ring-line"
     >
-      <h3 className="flex items-center gap-2 font-bold">
-        <Truck className="h-5 w-5 text-accent" aria-hidden />
+      <h3 className="flex items-center gap-2.5 font-display text-lg font-semibold">
+        <Truck className="h-5.5 w-5.5 text-accent-dark" aria-hidden />
         Morning load list
       </h3>
-      <p className="mt-1 text-sm text-white/80">{list.brief}</p>
-      <p className="mt-0.5 text-xs text-white/50">
+      <p className="mt-1 text-sm text-forest/75">{list.brief}</p>
+      <p className="mt-0.5 text-xs text-forest/50">
         Checked by equipment type against your inventory — jobs list
         types, not specific posts.
       </p>
@@ -39,22 +40,24 @@ export default function LoadList({
           {list.loads.map(({ stop, needs }) => (
             <li
               key={stop.id}
-              className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-white/5 px-3 py-2 text-sm"
+              className="flex flex-wrap items-baseline gap-x-2 rounded-xl bg-sand px-3 py-2 text-sm"
             >
               <span className="font-semibold">
                 {stop.address}, {stop.city}
               </span>
-              <span className="text-white/60">
+              <span className="text-forest/55">
                 {serviceLabel(stop.service)}
               </span>
               <span className="ml-auto flex flex-wrap gap-1.5">
                 {needs.length === 0 ? (
-                  <span className="text-amber-300">no equipment listed</span>
+                  <span className="font-medium text-gold-dark">
+                    no equipment listed
+                  </span>
                 ) : (
                   needs.map((n) => (
                     <span
                       key={n}
-                      className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium"
+                      className="rounded-full bg-card px-2 py-0.5 text-xs font-medium ring-1 ring-line"
                     >
                       {n}
                     </span>
@@ -67,9 +70,9 @@ export default function LoadList({
       )}
 
       {list.returns.length > 0 && (
-        <p className="mt-3 flex items-start gap-2 text-sm text-white/80">
+        <p className="mt-3 flex items-start gap-2 text-sm text-forest/75">
           <PackageOpen
-            className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+            className="mt-0.5 h-4 w-4 shrink-0 text-accent-dark"
             aria-hidden
           />
           Coming back today:{" "}
@@ -79,19 +82,19 @@ export default function LoadList({
       )}
 
       {list.exceptions.length > 0 ? (
-        <div className="mt-3 rounded-lg bg-amber-400/10 px-3 py-2.5 ring-1 ring-amber-300/30">
-          <p className="flex items-center gap-2 text-sm font-bold text-amber-200">
+        <div className="mt-3 rounded-xl bg-gold px-3.5 py-3 text-gold-dark">
+          <p className="flex items-center gap-2 text-sm font-bold">
             <AlertTriangle className="h-4 w-4" aria-hidden /> Check before
             you roll
           </p>
-          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-amber-100/90">
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm font-medium">
             {list.exceptions.map((e) => (
               <li key={e}>{e}</li>
             ))}
           </ul>
         </div>
       ) : (
-        <p className="mt-3 flex items-center gap-2 text-sm text-emerald-300">
+        <p className="mt-3 flex items-center gap-2 text-sm font-medium text-accent-dark">
           <PackageCheck className="h-4 w-4" aria-hidden /> Everything on
           today&apos;s list is in storage and ready to load.
         </p>

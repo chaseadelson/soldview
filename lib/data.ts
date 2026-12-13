@@ -209,6 +209,30 @@ export function getMarketTodayIso(): string {
   return todayIso();
 }
 
+/** First name from a profile display name ("Chase Adelson" → "Chase"). */
+export function firstNameOf(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? first : null;
+}
+
+/**
+ * Time-aware greeting for the v3.0 dashboard homes ("Morning, Chase"),
+ * using the launch market's timezone. Falls back to a plain greeting
+ * when the name isn't known — never invents one.
+ */
+export function marketGreeting(name: string | null | undefined): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date()),
+  );
+  const part = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
+  const first = firstNameOf(name);
+  return first ? `${part}, ${first}` : part;
+}
+
 const TERMINAL_JOB_STATUSES: JobStatusId[] = [
   "completed",
   "cancelled",
@@ -401,6 +425,8 @@ export async function getAgentInstallerHistory(): Promise<
 // ── Agent dashboard ─────────────────────────────────────────────────────────
 
 export interface AgentDashboardData {
+  /** The agent's own profile display name (for the greeting). */
+  name: string | null;
   jobs: LiveJob[];
   totalJobs: number;
   inProgress: number;
@@ -430,13 +456,18 @@ export async function getAgentDashboard(): Promise<AgentDashboardData | null> {
   const userId = await currentUserId(supabase);
   if (!userId) return null;
 
-  const { data } = await supabase
-    .from("jobs")
-    .select(JOB_COLUMNS)
-    .eq("agent_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const [{ data }, { data: profileRow }] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(JOB_COLUMNS)
+      .eq("agent_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase.from("profiles").select("name").eq("id", userId).maybeSingle(),
+  ]);
   const rows = (data ?? []) as JobRow[];
+  const agentName =
+    (profileRow as { name: string } | null)?.name ?? null;
 
   const businessNames = await installerBusinessNames(
     supabase,
@@ -452,6 +483,7 @@ export async function getAgentDashboard(): Promise<AgentDashboardData | null> {
   }
 
   return {
+    name: agentName,
     jobs: rows
       .slice(0, 10)
       .map((r) =>
@@ -482,11 +514,29 @@ export async function getAgentDashboard(): Promise<AgentDashboardData | null> {
 
 export interface InstallerDashboardData {
   businessName: string | null;
+  /** The installer's own profile display name (for the greeting). */
+  name: string | null;
   available: boolean;
   todaysJobs: LiveJob[];
   assignedJobs: LiveJob[];
   openRequests: LiveJob[];
   pendingRequests: number;
+  /** v3.0 home tiles: open-board jobs + directed jobs awaiting the
+   *  installer's acceptance — everything waiting on him. */
+  pendingAction: number;
+  /** Sum of today's non-cancelled job prices (the "Est." tile). */
+  todayEstCents: number;
+  /** Mon–Sun of the current week with real per-day job counts (the
+   *  v3.0 home bar chart); today flagged for the darkest bar. */
+  weekChart: { label: string; count: number; isToday: boolean }[];
+  /** The next job to run (today first, overdue before future), with
+   *  its placement note and how many jobs share its day ("1 of N"). */
+  nextStop: {
+    job: LiveJob;
+    placementNote: string | null;
+    dayCount: number;
+    dayIndex: number;
+  } | null;
   earningsWeekCents: number;
   rating: number | null;
   reviewCount: number;
@@ -514,16 +564,17 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
   const today = todayIso();
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
 
-  const [profileRes, assignedRes, openRes, reviewsRes, assetsRes] =
+  const [profileRes, nameRes, assignedRes, openRes, reviewsRes, assetsRes] =
     await Promise.all([
       supabase
         .from("installer_profiles")
         .select("business_name, available")
         .eq("profile_id", userId)
         .maybeSingle(),
+      supabase.from("profiles").select("name").eq("id", userId).maybeSingle(),
       supabase
         .from("jobs")
-        .select(JOB_COLUMNS)
+        .select(`${JOB_COLUMNS}, notes`)
         .eq("installer_id", userId)
         .order("scheduled_date", { ascending: true, nullsFirst: false })
         .limit(50),
@@ -543,7 +594,9 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
         .limit(50),
     ]);
 
-  const assigned = (assignedRes.data ?? []) as JobRow[];
+  const assigned = (assignedRes.data ?? []) as (JobRow & {
+    notes: string | null;
+  })[];
   const open = (openRes.data ?? []) as JobRow[];
   const agentNames = await profileNames(supabase, [
     ...new Set([...assigned, ...open].map((r) => r.agent_id)),
@@ -578,8 +631,66 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
     available: boolean;
   } | null;
 
+  // ── v3.0 home derivations ──────────────────────────────────────
+  const liveAssigned = assigned.filter(
+    (r) => r.status !== "completed" && r.status !== "cancelled",
+  );
+  const pendingAction =
+    open.length +
+    assigned.filter(
+      (r) =>
+        r.status === "requested" || r.status === "awaiting_acceptance",
+    ).length;
+  const todayEstCents = assigned
+    .filter((r) => r.scheduled_date === today && r.status !== "cancelled")
+    .reduce((s, r) => s + (r.price_cents ?? 0), 0);
+
+  // Mon–Sun of the current week (launch-market dates are ISO strings,
+  // so weekday math runs on the UTC-anchored parse like formatJobDate).
+  const monday = new Date(`${today}T12:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  const weekChart = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setUTCDate(d.getUTCDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    return {
+      label: d.toLocaleDateString("en-US", {
+        weekday: "short",
+        timeZone: "UTC",
+      }),
+      count: assigned.filter(
+        (r) => r.scheduled_date === iso && r.status !== "cancelled",
+      ).length,
+      isToday: iso === today,
+    };
+  });
+
+  // Next stop: today's remaining jobs first, then overdue, then the
+  // nearest future day — the assigned query already arrives in
+  // scheduled-date order, so the first row of the best bucket wins.
+  const datedLive = liveAssigned.filter((r) => r.scheduled_date != null);
+  const nextRow =
+    datedLive.find((r) => r.scheduled_date === today) ??
+    datedLive.find((r) => (r.scheduled_date as string) < today) ??
+    datedLive[0] ??
+    null;
+  const nextStop = nextRow
+    ? {
+        job: toJob(nextRow),
+        placementNote: splitComposedNotes(nextRow.notes).notes || null,
+        dayCount: liveAssigned.filter(
+          (r) => r.scheduled_date === nextRow.scheduled_date,
+        ).length,
+        dayIndex:
+          liveAssigned
+            .filter((r) => r.scheduled_date === nextRow.scheduled_date)
+            .findIndex((r) => r.id === nextRow.id) + 1,
+      }
+    : null;
+
   return {
     businessName: profile?.business_name ?? null,
+    name: (nameRes.data as { name: string } | null)?.name ?? null,
     available: profile?.available ?? true,
     todaysJobs: assigned
       .filter((r) => r.scheduled_date === today && r.status !== "cancelled")
@@ -590,6 +701,10 @@ export async function getInstallerDashboard(): Promise<InstallerDashboardData | 
       .map(toJob),
     openRequests: open.slice(0, 10).map(toJob),
     pendingRequests: open.length,
+    pendingAction,
+    todayEstCents,
+    weekChart,
+    nextStop,
     earningsWeekCents: assigned
       .filter((r) => r.status === "completed" && r.updated_at >= weekAgo)
       .reduce((s, r) => s + (r.price_cents ?? 0), 0),
@@ -1097,6 +1212,9 @@ export interface RouteStop extends LiveJob {
    *  composed notes) — drives the routes morning load list. Equipment
    *  TYPES only: jobs never name a specific asset id. */
   equipment: string[];
+  /** The order's placement notes (parsed back out of the composed
+   *  notes) — the "Install • Mulch bed" line on the stop cards. */
+  placementNotes: string | null;
 }
 
 /**
@@ -1125,11 +1243,15 @@ export async function getInstallerRouteStops(): Promise<RouteStop[] | null> {
   const agentNames = await profileNames(supabase, [
     ...new Set(rows.map((r) => r.agent_id)),
   ]);
-  return rows.map((r) => ({
-    ...toLiveJob(r, agentNames.get(r.agent_id) ?? "Agent"),
-    zip: r.zip,
-    equipment: splitComposedNotes(r.notes).equipment,
-  }));
+  return rows.map((r) => {
+    const split = splitComposedNotes(r.notes);
+    return {
+      ...toLiveJob(r, agentNames.get(r.agent_id) ?? "Agent"),
+      zip: r.zip,
+      equipment: split.equipment,
+      placementNotes: split.notes || null,
+    };
+  });
 }
 
 export interface InstallerAsset {
@@ -1215,6 +1337,10 @@ export interface SignOut {
   installedDate: string;
   /** A proof photo is on file (its private URL stays on the job page). */
   hasProofPhoto: boolean;
+  /** Short-lived signed URL for the install's proof photo, for the
+   *  signs list/map thumbnails; null when there's no photo or the
+   *  bucket can't sign it. The full record stays on the job page. */
+  photoUrl: string | null;
   /** Booked as an install + removal bundle — its removal is included. */
   bundle: boolean;
   /** The bundle's included removal has already been booked (derived
@@ -1361,6 +1487,24 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
     }
   }
 
+  // Signed thumbnail URLs for the proof photos (best effort — the
+  // job-photos bucket only exists once migration 20261202000003 has
+  // been applied; a failure just means no thumbnail).
+  const photoUrls = new Map<string, string | null>();
+  await Promise.all(
+    stillOut.map(async (r) => {
+      const path = r.before_photo_url ?? r.after_photo_url;
+      if (!path) {
+        photoUrls.set(r.id, null);
+        return;
+      }
+      const { data: signed, error } = await supabase.storage
+        .from("job-photos")
+        .createSignedUrl(path, 3600);
+      photoUrls.set(r.id, error ? null : (signed?.signedUrl ?? null));
+    }),
+  );
+
   return stillOut.map((r) => {
     const { notes, equipment } = splitComposedNotes(r.notes);
     const completedIso = completedAt.get(r.id);
@@ -1379,6 +1523,7 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
         ? formatJobDate(completedIso.slice(0, 10))
         : formatJobDate(r.scheduled_date),
       hasProofPhoto: Boolean(r.before_photo_url || r.after_photo_url),
+      photoUrl: photoUrls.get(r.id) ?? null,
       bundle,
       bundleRemovalBooked:
         bundle && bookedPrefixes.has(r.id.slice(0, 8).toLowerCase()),

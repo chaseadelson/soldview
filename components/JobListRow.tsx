@@ -10,7 +10,7 @@ export const serviceLabel = (id: string) =>
 /** Status pill shared by the Jobs / Routes / Orders lists. */
 export function StatusChip({ status }: { status: string }) {
   return (
-    <span className="shrink-0 rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+    <span className="shrink-0 rounded-full bg-sage-pale px-2.5 py-1 text-xs font-semibold text-forest">
       {statusLabel(status)}
     </span>
   );
@@ -32,7 +32,7 @@ export default function JobListRow({
     <li>
       <Link
         href={`/jobs/${job.id}`}
-        className="flex min-h-12 items-start justify-between gap-3 rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
+        className="flex min-h-12 items-start justify-between gap-3 rounded-[20px] bg-card p-4 shadow-sm ring-1 ring-line transition hover:ring-accent/50"
       >
         <div className="min-w-0">
           <p className="font-semibold">
@@ -41,7 +41,7 @@ export default function JobListRow({
               ? ` — ${formatCents(job.priceCents)}`
               : ""}
           </p>
-          <p className="text-sm text-navy/60">
+          <p className="text-sm text-forest/60">
             {job.city} · {serviceLabel(job.service)} · {job.scheduledDate}
             {job.partyLabel ? ` · ${job.partyLabel}` : ""}
           </p>

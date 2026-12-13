@@ -134,7 +134,7 @@ export default function JobStageActions({
           type="button"
           disabled={busy}
           onClick={() => run(cta)}
-          className="min-h-14 w-full rounded-2xl bg-accent px-6 text-lg font-bold text-white shadow-lg shadow-accent/30 transition-transform duration-150 hover:bg-accent-dark active:scale-[0.98] disabled:opacity-60"
+          className="min-h-14 w-full rounded-2xl bg-forest px-6 text-lg font-bold text-white shadow-lg shadow-forest/25 transition-transform duration-150 hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60"
         >
           {busy ? "Working…" : cta.label}
         </button>
@@ -144,7 +144,7 @@ export default function JobStageActions({
           type="button"
           disabled={busy}
           onClick={decline}
-          className="mt-1.5 min-h-11 w-full rounded-2xl text-sm font-semibold text-navy/50 transition-colors hover:text-red-700 disabled:opacity-60"
+          className="mt-1.5 min-h-11 w-full rounded-2xl text-sm font-semibold text-forest/50 transition-colors hover:text-red-700 disabled:opacity-60"
         >
           Decline — send back to the open board
         </button>

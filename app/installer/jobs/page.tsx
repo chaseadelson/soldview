@@ -30,7 +30,7 @@ export default async function InstallerJobsPage() {
       >
         <div className="mb-4 flex items-center gap-2">
           <DemoBadge />
-          <span className="text-xs text-navy/50">Sample jobs</span>
+          <span className="text-xs text-forest/50">Sample jobs</span>
         </div>
         <ul className="space-y-3">
           {seedJobs.map((j) => (
@@ -100,7 +100,7 @@ export default async function InstallerJobsPage() {
           <section key={group.title}>
             <h2 className="font-bold">{group.title}</h2>
             {group.jobs.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-card p-5 text-sm text-navy/70 ring-1 ring-navy/5">
+              <p className="mt-3 rounded-xl bg-card p-5 text-sm text-forest/70 ring-1 ring-forest/5">
                 {group.empty}
               </p>
             ) : (

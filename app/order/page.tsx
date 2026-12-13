@@ -40,12 +40,17 @@ import {
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ removalOf?: string; riderOf?: string }>;
+  searchParams: Promise<{ removalOf?: string; riderOf?: string; q?: string }>;
 }) {
+  const params0 = await searchParams;
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <OrderFlow installers={seedInstallers} live={false} />
+        <OrderFlow
+          installers={seedInstallers}
+          live={false}
+          initialQuickText={params0.q}
+        />
       </div>
     );
   }
@@ -127,7 +132,13 @@ export default async function OrderPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <OrderFlow installers={picker} live initial={initial} history={history} />
+      <OrderFlow
+        installers={picker}
+        live
+        initial={initial}
+        history={history}
+        initialQuickText={params0.q}
+      />
     </div>
   );
 }

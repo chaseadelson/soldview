@@ -12,7 +12,7 @@
  *   awaiting_photo_confirmation     → dots 0–1 filled, dot 2 current
  *   completed                       → all filled, Done checked
  *
- * Rendered on the navy stage band, so the palette is cream/accent.
+ * Rendered on the forest stage band, so the palette is cream/accent.
  * Pure presentational component — safe in a server component.
  */
 
@@ -61,7 +61,7 @@ export default function JobStepper({ status }: { status: JobStatusId }) {
         aria-hidden
       />
       <span
-        className="absolute left-[26px] top-[13px] h-[3px] rounded-full bg-accent transition-[width] duration-700 ease-out"
+        className="absolute left-[26px] top-[13px] h-[3px] rounded-full bg-sage-mid transition-[width] duration-700 ease-out"
         style={{
           width: `calc((100% - 52px) * ${fillPct / 100})`,
         }}
@@ -79,10 +79,10 @@ export default function JobStepper({ status }: { status: JobStatusId }) {
             <span
               className={`flex items-center justify-center rounded-full transition-all duration-500 ${
                 isCurrent
-                  ? "stepper-dot-current h-[26px] w-[26px] bg-accent ring-4 ring-accent/25"
+                  ? "stepper-dot-current h-[26px] w-[26px] bg-sage-mid ring-4 ring-sage-mid/30"
                   : isFilled
-                    ? "h-[26px] w-[26px] bg-accent"
-                    : "h-[26px] w-[26px] bg-navy-light ring-2 ring-white/25"
+                    ? "h-[26px] w-[26px] bg-sage-mid"
+                    : "h-[26px] w-[26px] bg-forest-light ring-2 ring-white/25"
               }`}
               aria-hidden
             >

@@ -58,7 +58,7 @@ export default function ReviewForm({
   }
 
   return (
-    <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
+    <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-forest/5">
       <h2 className="font-bold">Review {installerLabel}</h2>
       <form onSubmit={submit} className="mt-3">
         <div className="flex gap-1" role="radiogroup" aria-label="Rating">
@@ -72,7 +72,7 @@ export default function ReviewForm({
               className="p-1"
             >
               <Star
-                className={`h-7 w-7 ${n <= rating ? "fill-accent text-accent" : "text-navy/25"}`}
+                className={`h-7 w-7 ${n <= rating ? "fill-accent text-accent" : "text-forest/25"}`}
                 aria-hidden
               />
             </button>
@@ -83,7 +83,7 @@ export default function ReviewForm({
           onChange={(e) => setText(e.target.value)}
           rows={3}
           placeholder="On time, clean install, photo proof within the hour…"
-          className="mt-3 w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+          className="mt-3 w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
         />
         <button
           type="submit"

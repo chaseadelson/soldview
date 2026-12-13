@@ -13,11 +13,11 @@
 
 export const platformConfig = {
   brand: {
-    name: "SOLDVIEW",
+    name: "Soldview",
     tagline: "We Post. You Sell.",
-    primary: "#192633", // navy
-    accent: "#DA693D", // burnt orange
-    background: "#F5F4F0", // warm off-white
+    primary: "#1D4634", // deep forest green (v3.0 theme)
+    accent: "#5B7F5E", // mid green
+    background: "#FAF7F0", // warm cream
     card: "#FFFFFF",
   },
 

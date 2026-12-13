@@ -115,7 +115,7 @@ export default function JobActions({
             onClick={() => run(action)}
             className={
               action.kind === "primary"
-                ? "min-h-12 w-full rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white transition-transform duration-150 hover:bg-navy-light active:scale-[0.98] disabled:opacity-60"
+                ? "min-h-12 w-full rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-white transition-transform duration-150 hover:bg-forest-light active:scale-[0.98] disabled:opacity-60"
                 : "min-h-12 w-full rounded-xl px-4 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:opacity-60"
             }
           >

@@ -94,7 +94,7 @@ export default function ReportProblemButton({ jobId }: { jobId: string }) {
           type="button"
           disabled={busy}
           onClick={() => setOpen(false)}
-          className="min-h-10 rounded-md px-3.5 py-2 text-sm font-semibold text-navy/70 hover:bg-white"
+          className="min-h-10 rounded-md px-3.5 py-2 text-sm font-semibold text-forest/70 hover:bg-white"
         >
           Cancel
         </button>

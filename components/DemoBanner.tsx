@@ -10,7 +10,7 @@ export default async function DemoBanner() {
   if (isSupabaseConfigured()) return null;
   return (
     <div className="bg-accent/10 border-b border-accent/30">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-[13px] font-medium text-navy">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-[13px] font-medium text-forest">
         <Info className="h-4 w-4 shrink-0 text-accent" aria-hidden />
         <p>
           <strong>Demo mode</strong> — connect Supabase to enable accounts and

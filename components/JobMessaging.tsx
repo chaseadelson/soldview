@@ -118,7 +118,7 @@ export default function JobMessaging({
   return (
     <section
       aria-label="Job messages"
-      className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-navy/5"
+      className="rounded-[20px] bg-card p-5 shadow-sm ring-1 ring-line"
     >
       <h2 className="flex items-center gap-2 font-bold">
         <MessageSquare className="h-5 w-5 text-accent" aria-hidden />
@@ -133,7 +133,7 @@ export default function JobMessaging({
       )}
 
       {messages.length === 0 ? (
-        <p className="mt-3 text-sm text-navy/60">
+        <p className="mt-3 text-sm text-forest/60">
           No messages yet.
           {viewer === "installer"
             ? " If you can't get in at the property, use Access needed below — the agent answers right here."
@@ -147,10 +147,10 @@ export default function JobMessaging({
               className={
                 m.kind === "access"
                   ? "rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200"
-                  : "rounded-xl bg-cream px-4 py-3 ring-1 ring-navy/5"
+                  : "rounded-xl bg-cream px-4 py-3 ring-1 ring-forest/5"
               }
             >
-              <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
+              <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wide text-forest/50">
                 {m.kind === "access" && (
                   <KeyRound className="h-3.5 w-3.5 text-amber-600" aria-hidden />
                 )}
@@ -174,7 +174,7 @@ export default function JobMessaging({
       )}
 
       {viewer === "installer" && canRequestAccess && (
-        <div className="mt-5 border-t border-navy/5 pt-4">
+        <div className="mt-5 border-t border-forest/5 pt-4">
           <h3 className="flex items-center gap-2 text-sm font-bold">
             <KeyRound className="h-4 w-4 text-accent" aria-hidden />
             Access needed?
@@ -182,7 +182,7 @@ export default function JobMessaging({
           {draft === null ? (
             <>
               <label
-                className="mt-2 block text-sm text-navy/60"
+                className="mt-2 block text-sm text-forest/60"
                 htmlFor="access-rough"
               >
                 Jot the problem in your own words — the app drafts a
@@ -194,7 +194,7 @@ export default function JobMessaging({
                 onChange={(e) => setRough(e.target.value)}
                 rows={2}
                 placeholder="e.g. gate locked, need code"
-                className="mt-2 w-full rounded-lg border border-navy/15 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="mt-2 w-full rounded-lg border border-forest/15 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
               <button
                 type="button"
@@ -204,7 +204,7 @@ export default function JobMessaging({
                     draftAccessMessage(rough, { businessName, address }),
                   )
                 }
-                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-50"
+                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" aria-hidden /> Draft the message
               </button>
@@ -212,7 +212,7 @@ export default function JobMessaging({
           ) : (
             <>
               <label
-                className="mt-2 block text-sm text-navy/60"
+                className="mt-2 block text-sm text-forest/60"
                 htmlFor="access-draft"
               >
                 Review and edit — nothing sends until you approve it.
@@ -222,14 +222,14 @@ export default function JobMessaging({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 rows={4}
-                className="mt-2 w-full rounded-lg border border-navy/15 px-3 py-2 text-sm leading-relaxed outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="mt-2 w-full rounded-lg border border-forest/15 px-3 py-2 text-sm leading-relaxed outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={busy || !draft.trim()}
                   onClick={() => void sendAccess()}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" aria-hidden />
                   {busy ? "Sending…" : "Approve & send"}
@@ -238,7 +238,7 @@ export default function JobMessaging({
                   type="button"
                   disabled={busy}
                   onClick={() => setDraft(null)}
-                  className="min-h-11 rounded-lg px-3.5 py-2.5 text-sm font-semibold text-navy/70 hover:bg-cream"
+                  className="min-h-11 rounded-lg px-3.5 py-2.5 text-sm font-semibold text-forest/70 hover:bg-cream"
                 >
                   Back to my note
                 </button>
@@ -249,7 +249,7 @@ export default function JobMessaging({
       )}
 
       {(viewer === "agent" || messages.length > 0) && (
-        <div className="mt-5 border-t border-navy/5 pt-4">
+        <div className="mt-5 border-t border-forest/5 pt-4">
           <label className="block text-sm font-semibold" htmlFor="job-reply">
             {viewer === "agent" ? "Reply to the installer" : "Reply"}
           </label>
@@ -263,13 +263,13 @@ export default function JobMessaging({
                 ? "e.g. Gate code is 4417 — side gate by the garage"
                 : "e.g. Got it, heading back now"
             }
-            className="mt-2 w-full rounded-lg border border-navy/15 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="mt-2 w-full rounded-lg border border-forest/15 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           <button
             type="button"
             disabled={busy || !reply.trim()}
             onClick={() => void sendReply()}
-            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-50"
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden />
             {busy ? "Sending…" : "Send reply"}

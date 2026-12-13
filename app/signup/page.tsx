@@ -15,7 +15,7 @@ export default async function SignupPage() {
   return (
     <AuthShell>
       <h1 className="text-xl font-semibold">Create your account</h1>
-      <p className="mt-2 text-sm leading-relaxed text-navy/60">
+      <p className="mt-2 text-sm leading-relaxed text-forest/60">
         {!user && (
           <>
             Agents {formatCents(pricing.agentMonthlyCents)}/mo · Installers{" "}
@@ -27,7 +27,7 @@ export default async function SignupPage() {
         Already have an account?{" "}
         <Link
           href="/login"
-          className="font-semibold text-navy underline underline-offset-4 hover:text-accent-dark"
+          className="font-semibold text-forest underline underline-offset-4 hover:text-accent-dark"
         >
           Log in
         </Link>
@@ -35,7 +35,7 @@ export default async function SignupPage() {
       <div className="mt-8">
         <AuthForm mode="signup" />
       </div>
-      <p className="mt-8 text-xs leading-relaxed text-navy/45">
+      <p className="mt-8 text-xs leading-relaxed text-forest/45">
         Subscriptions are billed through Stripe once payments are enabled —
         signing up today creates your account only; nothing is charged.
       </p>

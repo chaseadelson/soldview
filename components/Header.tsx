@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { Signpost } from "lucide-react";
+import Logo from "@/components/Logo";
 import SignOutButton from "@/components/SignOutButton";
 import { getCurrentRole, roleHome } from "@/lib/auth";
-import { platformConfig } from "@/lib/config";
 import { createServerClient } from "@/lib/supabase/server";
 
 /**
- * Top site header. Role switching lives in the account area in
- * production (permission-controlled), not as a public toggle — per
- * the spec. When a session exists, the public Log in / Get started
- * links give way to the user's dashboard link and a sign-out control;
- * in demo mode (or signed out) the original links render.
+ * Top site header (v3.0): cream bar, the sign-post mark + serif
+ * wordmark, and — for signed-in users — a role badge chip like the
+ * owner's mockups (INSTALLER / AGENT / ADMIN). Role switching lives
+ * in the account area in production (permission-controlled), not as
+ * a public toggle. When a session exists, the public Log in / Get
+ * started links give way to the user's dashboard link and a sign-out
+ * control; in demo mode (or signed out) the original links render.
  */
 export default async function Header() {
   const supabase = await createServerClient();
@@ -20,15 +21,12 @@ export default async function Header() {
   const role = user ? await getCurrentRole() : null;
 
   return (
-    <header className="sticky top-0 z-40 bg-navy text-white shadow-sm">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <Signpost className="h-5 w-5 text-accent" aria-hidden />
-          <span className="text-lg font-extrabold tracking-[0.18em]">
-            {platformConfig.brand.name}
-          </span>
+    <header className="sticky top-0 z-40 border-b border-line bg-cream/95 shadow-[0_1px_0_rgba(29,70,52,0.04)] backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        <Link href="/" aria-label="Soldview home" className="shrink-0">
+          <Logo />
         </Link>
-        <nav className="hidden items-center gap-6 text-sm font-medium sm:flex">
+        <nav className="hidden items-center gap-6 text-sm font-medium text-forest sm:flex">
           {/* No Marketplace link (v2.9): the browsable directory is
               retired — installer suggestions live inside the order
               flow, so there is no directory for any role to visit. */}
@@ -36,15 +34,20 @@ export default async function Header() {
               installers and admins never see a Book CTA — not hidden,
               not disabled, absent. Signed-out visitors keep it. */}
           {(!user || role === "agent") && (
-            <Link href="/order" className="hover:text-accent">
+            <Link href="/order" className="hover:text-accent-dark">
               Book a job
             </Link>
           )}
           {user ? (
             <>
+              {role && (
+                <span className="rounded-full bg-sage-pale px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-forest">
+                  {role}
+                </span>
+              )}
               <Link
                 href={role ? roleHome[role] : "/"}
-                className="hover:text-accent"
+                className="hover:text-accent-dark"
               >
                 Dashboard
               </Link>
@@ -52,12 +55,12 @@ export default async function Header() {
             </>
           ) : (
             <>
-              <Link href="/login" className="hover:text-accent">
+              <Link href="/login" className="hover:text-accent-dark">
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="rounded-md bg-accent px-3.5 py-2 font-semibold text-white hover:bg-accent-dark"
+                className="rounded-2xl bg-forest px-4 py-2.5 font-semibold text-white hover:bg-forest-deep"
               >
                 Get started
               </Link>
@@ -65,14 +68,19 @@ export default async function Header() {
           )}
         </nav>
         {user ? (
-          <span className="flex items-center gap-4 text-sm font-medium sm:hidden">
+          <span className="flex items-center gap-3 text-sm font-medium text-forest sm:hidden">
+            {role && (
+              <span className="rounded-full bg-sage-pale px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-forest">
+                {role}
+              </span>
+            )}
             <Link href={role ? roleHome[role] : "/"}>Dashboard</Link>
             <SignOutButton />
           </span>
         ) : (
           <Link
             href="/signup"
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold sm:hidden"
+            className="rounded-2xl bg-forest px-3.5 py-2 text-sm font-semibold text-white sm:hidden"
           >
             Join
           </Link>

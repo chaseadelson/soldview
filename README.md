@@ -16,7 +16,7 @@ plan and redesign spec in Business HQ
 
 **Real today**
 - Next.js (App Router) + TypeScript + Tailwind scaffold; `npm run build` passes.
-- Brand system: navy `#192633`, accent `#DA693D`, background `#F5F4F0`, Inter.
+- Brand system (v3.0): deep forest green `#1D4634` (deep band `#17402E`), sage `#DDE5D2` / `#B9CBA6`, mid green `#5B7F5E`, warm cream background `#FAF7F0`, soft border `#E3DCCB`, pale-gold warning `#F6EBC8`; Fraunces serif display for headings/wordmark, Inter for UI. Sign-post logo mark drawn as inline SVG (`components/Logo.tsx`).
 - Full database schema as a Supabase migration (profiles, installer/agent
   profiles, jobs with the 11-state lifecycle, job timeline events, assets +
   movements, reviews, subscriptions, settings, feature flags) with draft

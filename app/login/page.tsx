@@ -17,11 +17,11 @@ export default async function LoginPage({
   return (
     <AuthShell>
       <h1 className="text-xl font-semibold">Welcome back</h1>
-      <p className="mt-2 text-sm text-navy/60">
+      <p className="mt-2 text-sm text-forest/60">
         Log in to your Soldview account. New here?{" "}
         <Link
           href="/signup"
-          className="font-semibold text-navy underline underline-offset-4 hover:text-accent-dark"
+          className="font-semibold text-forest underline underline-offset-4 hover:text-accent-dark"
         >
           Create an account
         </Link>

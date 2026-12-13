@@ -238,13 +238,13 @@ export default function AssetScanner({
   return (
     <section
       aria-label="Scan asset QR code"
-      className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-navy/5"
+      className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-forest/5"
     >
       <h3 className="flex items-center gap-2 font-bold">
         <QrCode className="h-5 w-5 text-accent" aria-hidden />
         {heading}
       </h3>
-      <p className="mt-1 text-sm text-navy/60">
+      <p className="mt-1 text-sm text-forest/60">
         The code on the post (e.g. TS-POST-001) — scanning links the
         asset to this stop. The photo still completes the job.
       </p>
@@ -261,13 +261,13 @@ export default function AssetScanner({
           }}
           placeholder="Asset code"
           autoCapitalize="characters"
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-navy/15 px-3 py-2 text-sm uppercase outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-forest/15 px-3 py-2 text-sm uppercase outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
         />
         <button
           type="button"
           disabled={busy || !code.trim()}
           onClick={() => void lookup(code)}
-          className="min-h-11 shrink-0 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-50"
+          className="min-h-11 shrink-0 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-50"
         >
           {busy ? "…" : "Find"}
         </button>
@@ -275,7 +275,7 @@ export default function AssetScanner({
           <button
             type="button"
             onClick={() => void startCamera()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-navy/15 px-3.5 py-2.5 text-sm font-semibold hover:bg-cream"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-forest/15 px-3.5 py-2.5 text-sm font-semibold hover:bg-cream"
           >
             <Camera className="h-4 w-4" aria-hidden /> Camera
           </button>
@@ -283,7 +283,7 @@ export default function AssetScanner({
           <button
             type="button"
             onClick={stopCamera}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-navy/15 px-3.5 py-2.5 text-sm font-semibold hover:bg-cream"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-forest/15 px-3.5 py-2.5 text-sm font-semibold hover:bg-cream"
           >
             <X className="h-4 w-4" aria-hidden /> Stop
           </button>
@@ -295,19 +295,19 @@ export default function AssetScanner({
           ref={videoRef}
           playsInline
           muted
-          className="mt-3 aspect-[4/3] w-full rounded-xl bg-navy object-cover"
+          className="mt-3 aspect-[4/3] w-full rounded-xl bg-forest object-cover"
         />
       )}
-      {camNote && <p className="mt-2 text-sm text-navy/60">{camNote}</p>}
+      {camNote && <p className="mt-2 text-sm text-forest/60">{camNote}</p>}
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
 
       {found && (
-        <div className="mt-4 rounded-xl bg-cream px-4 py-3 ring-1 ring-navy/5">
+        <div className="mt-4 rounded-xl bg-cream px-4 py-3 ring-1 ring-forest/5">
           <p className="text-sm">
             <span className="font-bold">
               {found.type} · {found.assetId}
             </span>{" "}
-            <span className="text-navy/60">
+            <span className="text-forest/60">
               — currently {found.status.replace("_", " ")}
             </span>
           </p>
@@ -322,7 +322,7 @@ export default function AssetScanner({
                   type="button"
                   disabled={busy}
                   onClick={() => void applyScan("installed")}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-50"
                 >
                   <PackageCheck className="h-4 w-4" aria-hidden />
                   {busy ? "Recording…" : "Mark installed here"}
@@ -338,7 +338,7 @@ export default function AssetScanner({
                   type="button"
                   disabled={busy}
                   onClick={() => void applyScan("available")}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-50"
                 >
                   <PackageOpen className="h-4 w-4" aria-hidden />
                   {busy ? "Recording…" : "Return to storage"}

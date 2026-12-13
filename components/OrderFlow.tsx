@@ -60,7 +60,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Mic, Sparkles } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Mic, Send, Sparkles } from "lucide-react";
+import SignIllustration from "@/components/SignIllustration";
 import {
   BUNDLE_REDEMPTION_NOTE,
   bundleCreationNote,
@@ -140,11 +141,16 @@ export default function OrderFlow({
   live,
   initial,
   history = [],
+  initialQuickText,
 }: {
   installers: SeedInstaller[];
   live: boolean;
   initial?: OrderFlowInitial;
   history?: OrderHistoryEntry[];
+  /** A one-sentence booking carried in from the agent home
+   *  (/order?q=…): pre-fills the sentence box and drafts from it on
+   *  mount, exactly as if it had been typed here. */
+  initialQuickText?: string;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -165,7 +171,7 @@ export default function OrderFlow({
     initial?.installerId ?? "open",
   );
   const [takeBundle, setTakeBundle] = useState(false);
-  const [quickText, setQuickText] = useState("");
+  const [quickText, setQuickText] = useState(initialQuickText ?? "");
   const [quickDraft, setQuickDraft] = useState<QuickOrderDraft | null>(null);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
@@ -174,6 +180,17 @@ export default function OrderFlow({
   useEffect(() => {
     setCanDictate(speechRecognitionCtor() !== null);
   }, []);
+
+  // A sentence carried in from the agent home drafts itself on
+  // arrival — same parser, same walk to the missing fields.
+  const autoDraftedRef = useRef(false);
+  useEffect(() => {
+    if (initialQuickText && !autoDraftedRef.current) {
+      autoDraftedRef.current = true;
+      applyQuickDraft(initialQuickText);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuickText]);
   const [submitted, setSubmitted] = useState(false);
   const [createdJobId, setCreatedJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -272,7 +289,7 @@ export default function OrderFlow({
         className={`w-full rounded-lg border p-4 text-left ${
           installerId === i.id
             ? "border-accent bg-accent/5 ring-1 ring-accent"
-            : "border-navy/10 hover:border-navy/30"
+            : "border-forest/10 hover:border-forest/30"
         }`}
       >
         <span className="font-semibold">{i.businessName}</span>
@@ -281,7 +298,7 @@ export default function OrderFlow({
             {bookedLine}
           </span>
         )}
-        <span className="block text-sm text-navy/60">{whyFitLine(i)}</span>
+        <span className="block text-sm text-forest/60">{whyFitLine(i)}</span>
       </button>
     );
   }
@@ -300,8 +317,8 @@ export default function OrderFlow({
    * service was spotted, otherwise straight to Review. Nothing is
    * booked from here; Confirm on the review step is the only submit.
    */
-  function applyQuickDraft() {
-    const draft = parseQuickOrder(quickText);
+  function applyQuickDraft(text: string = quickText) {
+    const draft = parseQuickOrder(text);
     setQuickDraft(draft);
     if (draft.service) setService(draft.service);
     if (draft.scheduledDate) setDate(draft.scheduledDate);
@@ -441,15 +458,112 @@ export default function OrderFlow({
   }
 
   const inputCls =
-    "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+    "w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+
+  // ── Booking start (v3.0, from the owner's mockups) ──────────────
+  // The "What do you need?" hero: sign illustration, three service
+  // chips that preselect the service below, the one-sentence input
+  // with a round send button, and a "Use short form" scroll link.
+  // It is the booking START — it hands everything to the existing
+  // flow state (setService / applyQuickDraft) and steps aside once
+  // the agent moves past step 1 or a pre-filled draft is open.
+  const showHero = step === 0 && !submitted && !initial?.sourceJobId;
+  function scrollToForm() {
+    document
+      .getElementById("order-form")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  const heroChips: { id: ServiceId; label: string }[] = [
+    { id: "installation", label: "Install" },
+    { id: "removal", label: "Removal" },
+    { id: "riders", label: "Rider" },
+  ];
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold">Create an order</h1>
-        {!live && <DemoBadge label="Demo flow" />}
-      </div>
-      <p className="mt-1 text-sm text-navy/70">
+      {showHero && (
+        <div className="pb-2 pt-1 text-center">
+          <div className="flex justify-center">
+            <SignIllustration className="h-40 w-40" />
+          </div>
+          <h1 className="mt-1 font-display text-[2.15rem] font-semibold leading-tight tracking-tight">
+            What do you need?
+          </h1>
+          {!live && (
+            <div className="mt-2 flex justify-center">
+              <DemoBadge label="Demo flow" />
+            </div>
+          )}
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            {heroChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  setService(chip.id);
+                  scrollToForm();
+                }}
+                className={`min-h-12 rounded-full px-6 py-3 text-[15px] font-semibold transition active:scale-[0.98] ${
+                  service === chip.id
+                    ? "bg-forest text-white shadow-sm"
+                    : "bg-card text-forest ring-1 ring-line hover:ring-accent"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+          <div className="mx-auto mt-6 flex max-w-xl items-end gap-2 rounded-[20px] bg-card p-2.5 text-left shadow-sm ring-1 ring-line focus-within:ring-2 focus-within:ring-accent">
+            <textarea
+              rows={2}
+              value={quickText}
+              onChange={(e) => setQuickText(e.target.value)}
+              placeholder="Install at 123 Palm Ave Friday in the mulch bed"
+              aria-label="Describe the job in one sentence"
+              className="min-w-0 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-[15px] text-forest outline-none placeholder:text-forest/40"
+            />
+            {canDictate && (
+              <button
+                type="button"
+                onClick={toggleDictation}
+                aria-label={listening ? "Stop dictating" : "Dictate the job"}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 transition ${
+                  listening
+                    ? "bg-accent text-white ring-accent"
+                    : "text-forest/60 ring-line hover:text-forest"
+                }`}
+              >
+                <Mic className="h-5 w-5" aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => applyQuickDraft()}
+              disabled={!quickText.trim()}
+              aria-label="Draft my order from the sentence"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-sm transition hover:bg-forest-deep active:scale-[0.96] disabled:opacity-40"
+            >
+              <Send className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={scrollToForm}
+            className="mt-4 text-sm font-semibold text-accent-dark underline underline-offset-4 hover:text-forest"
+          >
+            Use short form
+          </button>
+        </div>
+      )}
+      {!showHero && (
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-display text-[1.8rem] font-semibold">
+            Create an order
+          </h1>
+          {!live && <DemoBadge label="Demo flow" />}
+        </div>
+      )}
+      <p className="mt-1 text-sm text-forest/70">
         Step {step + 1} of 5 — {STEPS[step]}
       </p>
 
@@ -458,10 +572,10 @@ export default function OrderFlow({
         {STEPS.map((label, i) => (
           <li key={label} className="flex-1">
             <div
-              className={`h-1.5 rounded-full ${i <= step ? "bg-accent" : "bg-navy/15"}`}
+              className={`h-1.5 rounded-full ${i <= step ? "bg-accent" : "bg-forest/15"}`}
             />
             <span
-              className={`mt-1.5 hidden text-xs sm:block ${i === step ? "font-semibold" : "text-navy/50"}`}
+              className={`mt-1.5 hidden text-xs sm:block ${i === step ? "font-semibold" : "text-forest/50"}`}
             >
               {label}
             </span>
@@ -470,7 +584,7 @@ export default function OrderFlow({
       </ol>
 
       {initial?.sourceJobId && !submitted && (
-        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-navy/10">
+        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-forest/10">
           {initial.sourceKind === "rider" ? (
             <>
               <strong>Rider draft</strong> — copied from{" "}
@@ -509,7 +623,7 @@ export default function OrderFlow({
       )}
 
       {quickDraft && !submitted && (
-        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-navy/10">
+        <div className="mt-5 rounded-xl bg-cream p-4 text-sm leading-relaxed ring-1 ring-forest/10">
           <strong>Drafted from your sentence:</strong>{" "}
           {[
             quickDraft.service
@@ -545,15 +659,23 @@ export default function OrderFlow({
         </div>
       )}
 
-      <div className="mt-6 rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5 sm:p-6">
+      <div
+        id="order-form"
+        className="mt-6 scroll-mt-24 rounded-[20px] bg-card p-5 shadow-sm ring-1 ring-line sm:p-6"
+      >
         {step === 0 && (
           <div>
-            <div className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-4">
+            {/* The in-form sentence panel survives only for pre-filled
+                drafts (removal / rider), where the v3.0 hero steps
+                aside — everywhere else the hero IS the sentence box,
+                so the two never stack. */}
+            {initial?.sourceJobId && (
+            <div className="mb-6 rounded-2xl border border-accent/30 bg-accent/5 p-4">
               <h3 className="flex items-center gap-2 font-semibold">
                 <Sparkles className="h-4 w-4 text-accent" aria-hidden />
                 Book in one sentence
               </h3>
-              <p className="mt-1 text-sm text-navy/60">
+              <p className="mt-1 text-sm text-forest/60">
                 Say the job the way you&apos;d say it at the listing —
                 we&apos;ll draft the order and ask about anything
                 that&apos;s missing. You review and edit before anything
@@ -570,9 +692,9 @@ export default function OrderFlow({
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={applyQuickDraft}
+                  onClick={() => applyQuickDraft()}
                   disabled={!quickText.trim()}
-                  className="rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
+                  className="rounded-md bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-40"
                 >
                   Draft my order
                 </button>
@@ -583,7 +705,7 @@ export default function OrderFlow({
                     className={`inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-sm font-semibold ${
                       listening
                         ? "border-accent bg-accent text-white"
-                        : "border-navy/15"
+                        : "border-forest/15"
                     }`}
                   >
                     <Mic className="h-4 w-4" aria-hidden />
@@ -592,6 +714,7 @@ export default function OrderFlow({
                 )}
               </div>
             </div>
+            )}
             <h2 className="font-semibold">What service do you need?</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
               {platformConfig.services.map((s) => (
@@ -602,11 +725,11 @@ export default function OrderFlow({
                   className={`rounded-lg border p-4 text-left ${
                     service === s.id
                       ? "border-accent bg-accent/5 ring-1 ring-accent"
-                      : "border-navy/10 hover:border-navy/30"
+                      : "border-forest/10 hover:border-forest/30"
                   }`}
                 >
                   <span className="font-semibold">{s.label}</span>
-                  <span className="mt-0.5 block text-sm text-navy/60">
+                  <span className="mt-0.5 block text-sm text-forest/60">
                     {s.blurb}
                   </span>
                 </button>
@@ -673,7 +796,7 @@ export default function OrderFlow({
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium" htmlFor="notes">
-                Notes for the installer <span className="text-navy/50">(gate code, placement, …)</span>
+                Notes for the installer <span className="text-forest/50">(gate code, placement, …)</span>
               </label>
               <textarea
                 id="notes"
@@ -689,7 +812,7 @@ export default function OrderFlow({
         {step === 2 && (
           <div>
             <h2 className="font-semibold">Equipment for this job</h2>
-            <p className="mt-1 text-sm text-navy/60">
+            <p className="mt-1 text-sm text-forest/60">
               Drawn from the installer&apos;s tracked inventory (Soldview
               Inventory) in production — assets get reserved against the job.
             </p>
@@ -704,12 +827,12 @@ export default function OrderFlow({
                     className={`flex items-center gap-2 rounded-lg border p-3.5 text-left text-sm font-medium ${
                       on
                         ? "border-accent bg-accent/5 ring-1 ring-accent"
-                        : "border-navy/10 hover:border-navy/30"
+                        : "border-forest/10 hover:border-forest/30"
                     }`}
                   >
                     <span
                       className={`flex h-5 w-5 items-center justify-center rounded border ${
-                        on ? "border-accent bg-accent text-white" : "border-navy/30"
+                        on ? "border-accent bg-accent text-white" : "border-forest/30"
                       }`}
                     >
                       {on && <Check className="h-3.5 w-3.5" />}
@@ -725,7 +848,7 @@ export default function OrderFlow({
         {step === 3 && (
           <div>
             <h2 className="font-semibold">Choose an installer</h2>
-            <p className="mt-1 text-sm text-navy/60">
+            <p className="mt-1 text-sm text-forest/60">
               Suggested for {address.trim() ? `${address.trim()}, ` : ""}
               {city} — based on who covers the address and who
               you&apos;ve booked before. Or post to the open board and
@@ -738,11 +861,11 @@ export default function OrderFlow({
                 className={`w-full rounded-lg border p-4 text-left ${
                   installerId === "open"
                     ? "border-accent bg-accent/5 ring-1 ring-accent"
-                    : "border-navy/10 hover:border-navy/30"
+                    : "border-forest/10 hover:border-forest/30"
                 }`}
               >
                 <span className="font-semibold">First available</span>
-                <span className="block text-sm text-navy/60">
+                <span className="block text-sm text-forest/60">
                   No preference — the first available verified installer
                   claims the job.
                 </span>
@@ -751,7 +874,7 @@ export default function OrderFlow({
 
             {yourInstallers.length > 0 && (
               <>
-                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-navy/50">
+                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-forest/50">
                   Your installers
                 </h3>
                 <div className="mt-2 space-y-3">
@@ -767,7 +890,7 @@ export default function OrderFlow({
 
             {recommendedInstallers.length > 0 && (
               <>
-                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-navy/50">
+                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-forest/50">
                   Recommended for this address
                 </h3>
                 <div className="mt-2 space-y-3">
@@ -777,7 +900,7 @@ export default function OrderFlow({
             )}
 
             {live && coveringCount === 0 && (
-              <p className="mt-4 rounded-lg bg-cream p-4 text-sm text-navy/60 ring-1 ring-navy/5">
+              <p className="mt-4 rounded-lg bg-cream p-4 text-sm text-forest/60 ring-1 ring-forest/5">
                 No installer on Soldview covers {city} yet — nobody has
                 listed it in their coverage. You can still post to the
                 open board, but there&apos;s no local installer to
@@ -804,11 +927,11 @@ export default function OrderFlow({
                       className={`rounded-lg border p-3.5 text-left ${
                         !takeBundle
                           ? "border-accent bg-accent/5 ring-1 ring-accent"
-                          : "border-navy/10 hover:border-navy/30"
+                          : "border-forest/10 hover:border-forest/30"
                       }`}
                     >
                       <span className="font-semibold">Install only</span>
-                      <span className="mt-0.5 block text-sm text-navy/60">
+                      <span className="mt-0.5 block text-sm text-forest/60">
                         {basePriceCents != null
                           ? formatCents(basePriceCents)
                           : "Quoted on acceptance"}{" "}
@@ -822,13 +945,13 @@ export default function OrderFlow({
                       className={`rounded-lg border p-3.5 text-left ${
                         takeBundle
                           ? "border-accent bg-accent/5 ring-1 ring-accent"
-                          : "border-navy/10 hover:border-navy/30"
+                          : "border-forest/10 hover:border-forest/30"
                       }`}
                     >
                       <span className="font-semibold">
                         Install + Removal bundle
                       </span>
-                      <span className="mt-0.5 block text-sm text-navy/60">
+                      <span className="mt-0.5 block text-sm text-forest/60">
                         {formatCents(bundlePriceCents)} — the removal is
                         included when you need it
                       </span>
@@ -855,15 +978,15 @@ export default function OrderFlow({
                 ],
                 ["Notes", notes || "—"],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-6 border-b border-navy/5 pb-2">
-                  <dt className="text-navy/60">{k}</dt>
+                <div key={k} className="flex justify-between gap-6 border-b border-forest/5 pb-2">
+                  <dt className="text-forest/60">{k}</dt>
                   <dd className="text-right font-medium">{v}</dd>
                 </div>
               ))}
             </dl>
             {submitted ? (
               live && createdJobId ? (
-                <div className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-navy/10">
+                <div className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-forest/10">
                   <p>
                     <strong>Job posted.</strong> It&apos;s on the board with
                     its status timeline — the installer gets to work from
@@ -872,20 +995,20 @@ export default function OrderFlow({
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link
                       href={`/jobs/${createdJobId}`}
-                      className="rounded-md bg-navy px-4 py-2 font-semibold text-white hover:bg-navy-light"
+                      className="rounded-md bg-forest px-4 py-2 font-semibold text-white hover:bg-forest-light"
                     >
                       View the job
                     </Link>
                     <Link
                       href="/agent"
-                      className="rounded-md border border-navy/15 px-4 py-2 font-semibold"
+                      className="rounded-md border border-forest/15 px-4 py-2 font-semibold"
                     >
                       Back to dashboard
                     </Link>
                   </div>
                 </div>
               ) : (
-                <p className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-navy/10">
+                <p className="mt-5 rounded-md bg-cream p-4 text-sm ring-1 ring-forest/10">
                   <strong>Demo mode:</strong> booking is not wired to a database
                   yet, so nothing was submitted. With Supabase connected, this
                   button creates the job, opens its status timeline, and
@@ -919,7 +1042,7 @@ export default function OrderFlow({
           type="button"
           disabled={step === 0}
           onClick={() => setStep((s) => Math.max(0, s - 1))}
-          className="inline-flex min-h-12 items-center gap-1 rounded-md border border-navy/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
+          className="inline-flex min-h-12 items-center gap-1 rounded-md border border-forest/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" /> Back
         </button>
@@ -928,7 +1051,7 @@ export default function OrderFlow({
             type="button"
             disabled={step === 1 && !address.trim()}
             onClick={() => setStep((s) => Math.min(4, s + 1))}
-            className="inline-flex min-h-12 items-center gap-1 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light disabled:opacity-40"
+            className="inline-flex min-h-12 items-center gap-1 rounded-md bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light disabled:opacity-40"
           >
             Continue <ChevronRight className="h-4 w-4" />
           </button>

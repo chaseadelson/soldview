@@ -1,15 +1,26 @@
 @import "tailwindcss";
 
-/* TARESIC brand tokens (Tailwind v4 theme). Source of truth for values:
-   lib/config.ts → platformConfig.brand. */
+/* SOLDVIEW brand tokens (Tailwind v4 theme) — v3.0 green theme.
+   Source of truth for values: lib/config.ts → platformConfig.brand.
+   Warm cream ground, deep forest green primary, sage tints, serif
+   display type (Fraunces) for headings/greetings/wordmark. */
 @theme {
-  --color-navy: #192633;
-  --color-navy-light: #24384c;
-  --color-accent: #da693d;
-  --color-accent-dark: #bc5329;
-  --color-cream: #f5f4f0;
+  --color-forest: #1d4634;
+  --color-forest-deep: #17402e;
+  --color-forest-light: #26503c;
+  --color-accent: #5b7f5e;
+  --color-accent-dark: #47684b;
+  --color-sage: #dde5d2;
+  --color-sage-mid: #b9cba6;
+  --color-sage-pale: #e4ead9;
+  --color-sand: #f3efe3;
+  --color-cream: #faf7f0;
   --color-card: #ffffff;
+  --color-line: #e3dccb;
+  --color-gold: #f6ebc8;
+  --color-gold-dark: #7a5b12;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
 html {
@@ -17,7 +28,7 @@ html {
 }
 
 body {
-  color: var(--color-navy);
+  color: var(--color-forest);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -40,13 +51,13 @@ body {
 
 @keyframes stepper-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(218, 105, 61, 0.5);
+    box-shadow: 0 0 0 0 rgba(91, 127, 94, 0.5);
   }
   70% {
-    box-shadow: 0 0 0 11px rgba(218, 105, 61, 0);
+    box-shadow: 0 0 0 11px rgba(91, 127, 94, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(218, 105, 61, 0);
+    box-shadow: 0 0 0 0 rgba(91, 127, 94, 0);
   }
 }
 

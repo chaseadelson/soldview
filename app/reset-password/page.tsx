@@ -17,13 +17,13 @@ export default async function ResetPasswordPage({
       <h1 className="text-xl font-semibold">
         {mode === "update" ? "Set a new password" : "Reset your password"}
       </h1>
-      <p className="mt-2 text-sm text-navy/60">
+      <p className="mt-2 text-sm text-forest/60">
         {mode === "update"
           ? "Choose a new password for your Soldview account."
           : "Enter your account email and we'll send you a reset link."}{" "}
         <Link
           href="/login"
-          className="font-semibold text-navy underline underline-offset-4 hover:text-accent-dark"
+          className="font-semibold text-forest underline underline-offset-4 hover:text-accent-dark"
         >
           Back to log in
         </Link>

@@ -162,7 +162,7 @@ export default function InventoryManager({
       {!demo && (
         <form
           onSubmit={addAsset}
-          className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5"
+          className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-forest/5"
         >
           <h2 className="flex items-center gap-2 font-bold">
             <PackagePlus className="h-5 w-5 text-accent" aria-hidden /> Add an
@@ -176,7 +176,7 @@ export default function InventoryManager({
                 onChange={(e) => setType(e.target.value)}
                 list="asset-type-suggestions"
                 placeholder="Vinyl post"
-                className="mt-1 min-h-12 w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+                className="mt-1 min-h-12 w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
               <datalist id="asset-type-suggestions">
                 {TYPE_SUGGESTIONS.map((t) => (
@@ -186,22 +186,22 @@ export default function InventoryManager({
             </label>
             <label className="block text-sm font-medium">
               Label / QR id{" "}
-              <span className="font-normal text-navy/50">(optional)</span>
+              <span className="font-normal text-forest/50">(optional)</span>
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Auto-generated if blank"
-                className="mt-1 min-h-12 w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+                className="mt-1 min-h-12 w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
             </label>
             <label className="block text-sm font-medium">
               Stored at{" "}
-              <span className="font-normal text-navy/50">(optional)</span>
+              <span className="font-normal text-forest/50">(optional)</span>
               <input
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Winter Garden storage"
-                className="mt-1 min-h-12 w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+                className="mt-1 min-h-12 w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
             </label>
           </div>
@@ -222,7 +222,7 @@ export default function InventoryManager({
       )}
 
       {assets.length === 0 ? (
-        <p className="mt-6 rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+        <p className="mt-6 rounded-xl bg-card p-6 text-sm text-forest/70 ring-1 ring-forest/5">
           No assets tracked yet — add your first post or panel above and
           it will follow you from job to job.
         </p>
@@ -231,7 +231,7 @@ export default function InventoryManager({
           {assets.map((asset) => (
             <li
               key={asset.id}
-              className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5"
+              className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-forest/5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -239,7 +239,7 @@ export default function InventoryManager({
                     <span className="font-mono">{asset.assetId}</span> ·{" "}
                     {asset.type}
                   </p>
-                  <p className="text-sm text-navy/60">
+                  <p className="text-sm text-forest/60">
                     {statusText(asset.status)}
                     {asset.storageLocation
                       ? ` · ${asset.storageLocation}`
@@ -257,7 +257,7 @@ export default function InventoryManager({
                   value={asset.status}
                   disabled={demo || busy === asset.id}
                   onChange={(e) => void changeStatus(asset, e.target.value)}
-                  className="min-h-12 flex-1 rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:opacity-60"
+                  className="min-h-12 flex-1 rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:opacity-60"
                 >
                   {platformConfig.assetStatuses.map((s) => (
                     <option key={s} value={s}>

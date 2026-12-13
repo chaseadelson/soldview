@@ -114,13 +114,13 @@ export default function AuthForm({
   }
 
   const inputCls =
-    "w-full rounded-none border-0 border-b border-navy/25 bg-transparent px-0 py-2.5 text-base text-navy outline-none transition-colors placeholder:text-navy/35 focus:border-navy";
+    "w-full rounded-none border-0 border-b border-forest/25 bg-transparent px-0 py-2.5 text-base text-forest outline-none transition-colors placeholder:text-forest/35 focus:border-forest";
 
   return (
     <form onSubmit={onSubmit} className="space-y-7">
       {!configured && (
-        <div className="flex gap-2 border border-navy/15 bg-navy/[0.04] p-3.5 text-sm text-navy">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-navy/50" aria-hidden />
+        <div className="flex gap-2 border border-forest/15 bg-forest/[0.04] p-3.5 text-sm text-forest">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest/50" aria-hidden />
           <p>
             <strong>Demo mode</strong> — connect Supabase to enable accounts.
             Add your project keys to <code>.env.local</code> (see{" "}
@@ -132,7 +132,7 @@ export default function AuthForm({
       {mode === "signup" && (
         <>
           <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="name">
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55" htmlFor="name">
               Full name
             </label>
             <input
@@ -145,7 +145,7 @@ export default function AuthForm({
             />
           </div>
           <div>
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55">I am a…</span>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55">I am a…</span>
             <div className="grid grid-cols-2 gap-2">
               {(["agent", "installer"] as const).map((r) => (
                 <button
@@ -154,8 +154,8 @@ export default function AuthForm({
                   onClick={() => setRole(r)}
                   className={`border-b-2 bg-transparent px-1 py-2.5 text-left text-sm font-semibold capitalize transition-colors ${
                     role === r
-                      ? "border-navy text-navy"
-                      : "border-navy/15 text-navy/45 hover:text-navy/70"
+                      ? "border-forest text-forest"
+                      : "border-forest/15 text-forest/45 hover:text-forest/70"
                   }`}
                 >
                   {r}
@@ -164,8 +164,8 @@ export default function AuthForm({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="phone">
-              Phone <span className="font-normal normal-case tracking-normal text-navy/45">(optional)</span>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55" htmlFor="phone">
+              Phone <span className="font-normal normal-case tracking-normal text-forest/45">(optional)</span>
             </label>
             <input
               id="phone"
@@ -180,7 +180,7 @@ export default function AuthForm({
       )}
 
       <div>
-        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="email">
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55" htmlFor="email">
           Email
         </label>
         <input
@@ -194,7 +194,7 @@ export default function AuthForm({
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55" htmlFor="password">
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55" htmlFor="password">
           Password
         </label>
         <input
@@ -210,7 +210,7 @@ export default function AuthForm({
           <p className="mt-2 text-right text-sm">
             <Link
               href="/reset-password"
-              className="font-medium text-navy/60 underline-offset-4 hover:text-navy hover:underline"
+              className="font-medium text-forest/60 underline-offset-4 hover:text-forest hover:underline"
             >
               Forgot your password?
             </Link>
@@ -221,13 +221,13 @@ export default function AuthForm({
       <button
         type="submit"
         disabled={busy}
-        className="w-full bg-navy px-4 py-3.5 font-semibold text-white transition-colors hover:bg-navy-light disabled:opacity-60"
+        className="w-full bg-forest px-4 py-3.5 font-semibold text-white transition-colors hover:bg-forest-light disabled:opacity-60"
       >
         {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in"}
       </button>
 
       {message && (
-        <p className="border-l-2 border-navy bg-navy/[0.04] p-3.5 text-sm text-navy">
+        <p className="border-l-2 border-forest bg-forest/[0.04] p-3.5 text-sm text-forest">
           {message}
         </p>
       )}

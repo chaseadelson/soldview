@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { Navigation } from "lucide-react";
+import AdvanceJobButton from "@/components/AdvanceJobButton";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import LoadList from "@/components/LoadList";
+import SchematicMap, { projectPoints } from "@/components/SchematicMap";
 import { StatusChip, serviceLabel } from "@/components/JobListRow";
 import { requireRole } from "@/lib/auth";
 import {
@@ -10,7 +13,7 @@ import {
   getMarketTodayIso,
   type RouteStop,
 } from "@/lib/data";
-import { geocodeAddresses } from "@/lib/geocode";
+import { geocodeAddresses, type GeoPoint } from "@/lib/geocode";
 import { installerNav } from "@/lib/nav";
 import { planDayStops } from "@/lib/routeOptimize";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
@@ -52,6 +55,74 @@ function dayRouteUrl(stops: RouteStop[]): string {
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+/**
+ * Bottom-sheet card over today's schematic route map (v3.0, from the
+ * owner's mockups): the next unfinished stop with one-tap Navigate
+ * and En route (the same advance_job action as the job page).
+ */
+function TodayNextStopCard({
+  stop,
+  index,
+  total,
+}: {
+  stop: RouteStop;
+  index: number;
+  total: number;
+}) {
+  const btnCls =
+    "inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-semibold shadow-sm transition active:scale-[0.98]";
+  return (
+    <div className="relative z-10 mx-3 -mt-16 rounded-[20px] bg-card p-5 shadow-lg ring-1 ring-line sm:mx-5">
+      <p className="text-sm font-medium text-forest/55">
+        Stop {index + 1} of {total}
+      </p>
+      <p className="mt-1 font-display text-[1.5rem] font-semibold leading-tight">
+        {stop.address}
+      </p>
+      <p className="mt-0.5 text-sm text-forest/60">
+        {serviceLabel(stop.service)}
+        {stop.placementNotes
+          ? ` • ${stop.placementNotes}`
+          : stop.partyLabel
+            ? ` • ${stop.partyLabel}`
+            : ""}
+      </p>
+      <div className="mt-4 flex gap-3">
+        <a
+          href={appleMapsUrl(stop)}
+          target="_blank"
+          rel="noreferrer"
+          className={`${btnCls} bg-forest text-white hover:bg-forest-deep`}
+        >
+          <Navigation className="h-4.5 w-4.5" aria-hidden /> Navigate
+        </a>
+        {stop.status === "accepted" || stop.status === "scheduled" ? (
+          <AdvanceJobButton
+            jobId={stop.id}
+            to="en_route"
+            label="En route"
+            className={`${btnCls} bg-card text-forest ring-1 ring-line hover:ring-accent`}
+          />
+        ) : stop.status === "en_route" ? (
+          <AdvanceJobButton
+            jobId={stop.id}
+            to="arrived"
+            label="I've arrived"
+            className={`${btnCls} bg-card text-forest ring-1 ring-line hover:ring-accent`}
+          />
+        ) : (
+          <Link
+            href={`/jobs/${stop.id}`}
+            className={`${btnCls} bg-card text-forest ring-1 ring-line hover:ring-accent`}
+          >
+            Open job
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function dayLabel(iso: string, today: string): string {
   const pretty = new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long",
@@ -79,12 +150,12 @@ export default async function InstallerRoutesPage() {
       >
         <div className="mb-4 flex items-center gap-2">
           <DemoBadge />
-          <span className="text-xs text-navy/50">
+          <span className="text-xs text-forest/50">
             Routes are built from live scheduled jobs — connect Supabase to
             see yours.
           </span>
         </div>
-        <p className="rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+        <p className="rounded-xl bg-card p-6 text-sm text-forest/70 ring-1 ring-forest/5">
           No route to show in demo mode. Once jobs carry scheduled dates,
           they group here by day with a Maps link per stop.
         </p>
@@ -109,8 +180,11 @@ export default async function InstallerRoutesPage() {
   // Navigation stage 1: geocode the addresses of multi-stop days once
   // (shared cache), then plan each day's order. Days whose addresses
   // don't all geocode stay in scheduled order — see planDayStops.
+  // Today's stops are geocoded at any count: the v3.0 schematic route
+  // map sits on top of today's plan (and only renders when EVERY stop
+  // placed — no partial map, same honesty rule as the ordering).
   const addressesToGeocode = rawDays
-    .filter(([, dayStops]) => dayStops.length > 1)
+    .filter(([iso, dayStops]) => dayStops.length > 1 || iso === today)
     .flatMap(([, dayStops]) => dayStops.map(fullAddress));
   const geocoded =
     addressesToGeocode.length > 0
@@ -121,6 +195,27 @@ export default async function InstallerRoutesPage() {
     plan: planDayStops(dayStops, fullAddress, geocoded),
   }));
 
+  // v3.0 schematic route map for today: numbered pins in the planned
+  // order + the route line through them — only when EVERY stop in
+  // the day geocoded (no partial map; otherwise the list below is
+  // the whole story, exactly as v2.8 left it).
+  const todayPlan = days.find((d) => d.iso === today)?.plan ?? null;
+  const todayPoints = todayPlan
+    ? todayPlan.stops.map((s) => geocoded.get(fullAddress(s)))
+    : [];
+  const todayMapPins =
+    todayPlan &&
+    todayPlan.stops.length > 0 &&
+    todayPoints.every((p) => p != null)
+      ? projectPoints(todayPoints as GeoPoint[]).map((p, i) => ({
+          ...p,
+          label: String(i + 1),
+        }))
+      : null;
+  const todayNextIdx = todayPlan
+    ? todayPlan.stops.findIndex((s) => s.status !== "completed")
+    : -1;
+
   return (
     <DashboardShell
       title="Routes"
@@ -129,7 +224,7 @@ export default async function InstallerRoutesPage() {
       active="Routes"
     >
       {days.length === 0 ? (
-        <p className="rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+        <p className="rounded-xl bg-card p-6 text-sm text-forest/70 ring-1 ring-forest/5">
           No scheduled jobs yet — once jobs have dates, your day plan
           builds itself here.
         </p>
@@ -151,7 +246,7 @@ export default async function InstallerRoutesPage() {
                         Optimized order
                       </span>
                     ) : (
-                      <span className="ml-2 rounded-full bg-navy/5 px-2 py-0.5 text-xs font-semibold text-navy/60 ring-1 ring-navy/10">
+                      <span className="ml-2 rounded-full bg-forest/5 px-2 py-0.5 text-xs font-semibold text-forest/60 ring-1 ring-forest/10">
                         Scheduled order
                       </span>
                     ))}
@@ -161,7 +256,7 @@ export default async function InstallerRoutesPage() {
                     href={dayRouteUrl(plan.stops)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-12 items-center gap-1.5 rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-light"
+                    className="inline-flex min-h-12 items-center gap-1.5 rounded-md bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-light"
                   >
                     <Navigation className="h-4 w-4" aria-hidden /> Start
                     route ({plan.stops.length} stops)
@@ -169,26 +264,41 @@ export default async function InstallerRoutesPage() {
                 )}
               </div>
               {plan.stops.length > 1 && (
-                <p className="mt-1 text-xs text-navy/50">
+                <p className="mt-1 text-xs text-forest/50">
                   {plan.optimized
                     ? "Stops reordered to cut driving between them. It's a suggested order — your schedule wins if a stop has to happen at a set time."
                     : "Stops are in scheduled order — we couldn't map every address, so nothing was reordered."}
                 </p>
               )}
+              {iso === today && todayMapPins && todayPlan && (
+                <div className="relative mt-4">
+                  <SchematicMap pins={todayMapPins} route className="h-72" />
+                  {todayNextIdx >= 0 && (
+                    <TodayNextStopCard
+                      stop={todayPlan.stops[todayNextIdx]}
+                      index={todayNextIdx}
+                      total={todayPlan.stops.length}
+                    />
+                  )}
+                  <p className="mt-2.5 text-xs text-forest/50">
+                    Route preview — schematic, not to scale.
+                  </p>
+                </div>
+              )}
               <ol className="mt-3 space-y-3">
                 {plan.stops.map((stop, i) => (
                   <li
                     key={stop.id}
-                    className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5"
+                    className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-forest/5"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest text-sm font-bold text-white">
                           {i + 1}
                         </span>
                         <div className="min-w-0">
                           <p className="font-semibold">{stop.address}</p>
-                          <p className="text-sm text-navy/60">
+                          <p className="text-sm text-forest/60">
                             {stop.city}
                             {stop.zip ? ` ${stop.zip}` : ""} ·{" "}
                             {serviceLabel(stop.service)}
@@ -202,7 +312,7 @@ export default async function InstallerRoutesPage() {
                       href={appleMapsUrl(stop)}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 text-sm font-bold text-white hover:bg-accent/90 sm:w-auto"
+                      className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-forest px-4 py-2.5 text-sm font-bold text-white hover:bg-forest-deep sm:w-auto"
                     >
                       <Navigation className="h-4 w-4" aria-hidden /> Navigate
                     </a>

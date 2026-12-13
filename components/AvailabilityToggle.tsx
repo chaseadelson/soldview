@@ -44,18 +44,18 @@ export default function AvailabilityToggle({
   }
 
   return (
-    <div className="mt-4 rounded-lg bg-cream px-4 py-3 ring-1 ring-navy/5">
+    <div className="mt-4 rounded-2xl bg-sand px-4 py-3 ring-1 ring-line">
       <label className="flex items-center justify-between">
         <span className="text-sm font-medium">Accepting new jobs this week</span>
         <input
           type="checkbox"
           checked={available}
           onChange={(e) => void onChange(e.target.checked)}
-          className="h-5 w-5 accent-[#DA693D]"
+          className="h-5 w-5 accent-[#1D4634]"
           aria-label="Accepting new jobs this week"
         />
       </label>
-      {note && <p className="mt-1.5 text-xs text-navy/60">{note}</p>}
+      {note && <p className="mt-1.5 text-xs text-forest/60">{note}</p>}
     </div>
   );
 }

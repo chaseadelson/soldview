@@ -38,7 +38,7 @@ export default async function InstallerInventoryPage() {
       {demo && (
         <div className="mb-4 flex items-center gap-2">
           <DemoBadge />
-          <span className="text-xs text-navy/50">
+          <span className="text-xs text-forest/50">
             Sample inventory — controls activate with live data
           </span>
         </div>

@@ -16,7 +16,7 @@ import type { InstallerSettingsData } from "@/lib/data";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 const inputCls =
-  "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+  "w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
 const labelCls = "mb-1 block text-sm font-medium";
 
 export default function InstallerSettingsForm({
@@ -131,9 +131,9 @@ export default function InstallerSettingsForm({
 
   return (
     <form onSubmit={save} className="space-y-8">
-      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
+      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-forest/5">
         <h2 className="font-bold">Storefront</h2>
-        <p className="mt-1 text-sm text-navy/60">
+        <p className="mt-1 text-sm text-forest/60">
           This is what agents see when Soldview suggests you for a job.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -147,7 +147,7 @@ export default function InstallerSettingsForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="coverage">
-              Coverage towns <span className="text-navy/50">(comma-separated)</span>
+              Coverage towns <span className="text-forest/50">(comma-separated)</span>
             </label>
             <input id="coverage" className={inputCls} value={coverage} onChange={(e) => setCoverage(e.target.value)} placeholder="Winter Garden, Orlando, Winter Park" />
           </div>
@@ -155,9 +155,9 @@ export default function InstallerSettingsForm({
             <label className={labelCls} htmlFor="radius">Service radius (miles)</label>
             <input id="radius" type="number" min="0" className={inputCls} value={radius} onChange={(e) => setRadius(e.target.value)} placeholder="45" />
           </div>
-          <label className="flex items-center justify-between rounded-lg bg-cream px-4 py-3 ring-1 ring-navy/5 sm:mt-6">
+          <label className="flex items-center justify-between rounded-lg bg-cream px-4 py-3 ring-1 ring-forest/5 sm:mt-6">
             <span className="text-sm font-medium">Accepting new jobs</span>
-            <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} className="h-5 w-5 accent-[#DA693D]" aria-label="Accepting new jobs" />
+            <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} className="h-5 w-5 accent-[#1D4634]" aria-label="Accepting new jobs" />
           </label>
           <div className="sm:col-span-2">
             <span className={labelCls}>Services offered</span>
@@ -172,7 +172,7 @@ export default function InstallerSettingsForm({
                     className={`rounded-lg border p-3 text-left text-sm font-medium ${
                       on
                         ? "border-accent bg-accent/5 ring-1 ring-accent"
-                        : "border-navy/10 hover:border-navy/30"
+                        : "border-forest/10 hover:border-forest/30"
                     }`}
                   >
                     {s.label}
@@ -187,13 +187,13 @@ export default function InstallerSettingsForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="bundle">
-              Install + Removal bundle <span className="text-navy/50">(optional)</span>
+              Install + Removal bundle <span className="text-forest/50">(optional)</span>
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-navy/50">$</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-forest/50">$</span>
               <input id="bundle" type="number" min="0" step="1" className={`${inputCls} pl-7`} value={bundlePrice} onChange={(e) => setBundlePrice(e.target.value)} placeholder="75" />
             </div>
-            <p className="mt-1 text-sm text-navy/50">
+            <p className="mt-1 text-sm text-forest/50">
               One price covering an install AND its later removal —
               agents can pick it when they book, or book the install
               alone. The removal books at $0 against the bundle. Leave
@@ -208,7 +208,7 @@ export default function InstallerSettingsForm({
         </div>
       </section>
 
-      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
+      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-forest/5">
         <h2 className="font-bold">Account</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -230,7 +230,7 @@ export default function InstallerSettingsForm({
         >
           {busy ? "Saving…" : "Save changes"}
         </button>
-        {message && <p className="text-sm font-medium text-navy">{message}</p>}
+        {message && <p className="text-sm font-medium text-forest">{message}</p>}
       </div>
       {error && (
         <p className="rounded-md bg-accent/10 p-3 text-sm text-accent-dark ring-1 ring-accent/30">

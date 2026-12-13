@@ -11,7 +11,7 @@ import type { AgentSettingsData } from "@/lib/data";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 const inputCls =
-  "w-full rounded-md border border-navy/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+  "w-full rounded-md border border-forest/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
 const labelCls = "mb-1 block text-sm font-medium";
 
 export default function AgentSettingsForm({
@@ -68,7 +68,7 @@ export default function AgentSettingsForm({
 
   return (
     <form onSubmit={save}>
-      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
+      <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-forest/5">
         <h2 className="font-bold">Account</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -102,7 +102,7 @@ export default function AgentSettingsForm({
         >
           {busy ? "Saving…" : "Save changes"}
         </button>
-        {message && <p className="text-sm font-medium text-navy">{message}</p>}
+        {message && <p className="text-sm font-medium text-forest">{message}</p>}
       </div>
       {error && (
         <p className="mt-3 rounded-md bg-accent/10 p-3 text-sm text-accent-dark ring-1 ring-accent/30">

@@ -90,13 +90,13 @@ export default function ResetPasswordClient({
   }
 
   const inputCls =
-    "w-full rounded-none border-0 border-b border-navy/25 bg-transparent px-0 py-2.5 text-base text-navy outline-none transition-colors placeholder:text-navy/35 focus:border-navy";
+    "w-full rounded-none border-0 border-b border-forest/25 bg-transparent px-0 py-2.5 text-base text-forest outline-none transition-colors placeholder:text-forest/35 focus:border-forest";
   const labelCls =
-    "mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-navy/55";
+    "mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-forest/55";
 
   if (mode === "sent") {
     return (
-      <p className="border-l-2 border-navy bg-navy/[0.04] p-3.5 text-sm text-navy">
+      <p className="border-l-2 border-forest bg-forest/[0.04] p-3.5 text-sm text-forest">
         Check your email — if an account exists for that address, a
         password reset link is on its way. The link lands back here so
         you can set a new password.
@@ -106,7 +106,7 @@ export default function ResetPasswordClient({
 
   if (mode === "done") {
     return (
-      <p className="border-l-2 border-navy bg-navy/[0.04] p-3.5 text-sm text-navy">
+      <p className="border-l-2 border-forest bg-forest/[0.04] p-3.5 text-sm text-forest">
         Password updated.{" "}
         <Link href="/login" className="font-semibold underline underline-offset-4">
           Log in with your new password
@@ -122,8 +122,8 @@ export default function ResetPasswordClient({
       className="space-y-7"
     >
       {!configured && (
-        <div className="flex gap-2 border border-navy/15 bg-navy/[0.04] p-3.5 text-sm text-navy">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-navy/50" aria-hidden />
+        <div className="flex gap-2 border border-forest/15 bg-forest/[0.04] p-3.5 text-sm text-forest">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest/50" aria-hidden />
           <p>
             <strong>Demo mode</strong> — connect Supabase to enable
             password reset.
@@ -166,7 +166,7 @@ export default function ResetPasswordClient({
       <button
         type="submit"
         disabled={busy}
-        className="w-full bg-navy px-4 py-3.5 font-semibold text-white transition-colors hover:bg-navy-light disabled:opacity-60"
+        className="w-full bg-forest px-4 py-3.5 font-semibold text-white transition-colors hover:bg-forest-light disabled:opacity-60"
       >
         {busy
           ? "Working…"
@@ -176,7 +176,7 @@ export default function ResetPasswordClient({
       </button>
 
       {message && (
-        <p className="border-l-2 border-navy bg-navy/[0.04] p-3.5 text-sm text-navy">
+        <p className="border-l-2 border-forest bg-forest/[0.04] p-3.5 text-sm text-forest">
           {message}
         </p>
       )}

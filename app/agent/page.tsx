@@ -1,33 +1,47 @@
 import Link from "next/link";
-import {
-  Home,
-  Plus,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { agentNav as NAV } from "@/lib/nav";
 import DashboardShell, { StatCard } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
+import QuickOrderBox from "@/components/QuickOrderBox";
+import SchematicMap, { projectPoints } from "@/components/SchematicMap";
 import SignsOutList from "@/components/SignsOutList";
 import { requireRole } from "@/lib/auth";
 import { formatCents, platformConfig } from "@/lib/config";
 import {
   getAgentDashboard,
   getAgentSignsOut,
+  marketGreeting,
   type AgentDashboardData,
+  type LiveJob,
   type SignOut,
 } from "@/lib/data";
+import { geocodeAddresses } from "@/lib/geocode";
 import { seedJobs } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 
 const statusLabel = (id: string) =>
   platformConfig.jobStatuses.find((s) => s.id === id)?.label ?? id;
+const serviceLabel = (id: string) =>
+  platformConfig.services.find((s) => s.id === id)?.label ?? id;
+
+const ACTIVE_STATUSES = [
+  "requested",
+  "awaiting_acceptance",
+  "accepted",
+  "scheduled",
+  "en_route",
+  "arrived",
+  "in_progress",
+  "awaiting_photo_confirmation",
+];
 
 /**
- * /agent — agent dashboard (spec §3). Demo mode renders the shell with
- * seed data; with Supabase configured it renders the signed-in agent's
- * own jobs from `jobs` (stats derived from the same rows — see
- * lib/data.ts). "Saved installers" has no table yet, so the live view
- * shows an "Awaiting installer" count instead of inventing one.
+ * /agent — agent home (v3.0, from the owner's mockups): serif
+ * greeting, the one-sentence box up top, the Active order card with
+ * its schematic mini-map, then Signs currently out and the job
+ * list. Demo mode renders the same layout with labelled seed data.
  */
 export default async function AgentDashboard() {
   await requireRole("agent");
@@ -40,6 +54,67 @@ export default async function AgentDashboard() {
   return <LiveAgentDashboard data={data} signsOut={signsOut} />;
 }
 
+/** The agent's most recent still-active job, with its mini-map pin
+ *  projected from the geocoded address when that succeeds. */
+async function ActiveOrderCard({ job }: { job: LiveJob }) {
+  const full = `${job.address}, ${job.city}`;
+  const geocoded = await geocodeAddresses([full]);
+  const point = geocoded.get(full);
+  const pins = point ? projectPoints([point]) : [];
+  const unassigned = !job.partyLabel || job.partyLabel.startsWith("Open board");
+
+  return (
+    <section className="mt-6">
+      <h2 className="font-display text-xl font-semibold">Active order</h2>
+      <div className="mt-3 overflow-hidden rounded-[20px] bg-card shadow-sm ring-1 ring-line">
+        <SchematicMap
+          pins={pins}
+          decorativePin={!point}
+          className="h-44 rounded-none ring-0"
+        />
+        <div className="p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-[1.45rem] font-semibold leading-tight">
+                {job.address}
+              </p>
+              <p className="mt-0.5 text-sm text-forest/60">
+                {job.city} · {serviceLabel(job.service)} · {job.scheduledDate}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sage-pale px-3 py-1.5 text-[13px] font-semibold text-forest">
+              ✓ {statusLabel(job.status)}
+            </span>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            {unassigned ? (
+              <p className="text-sm font-medium text-forest/60">
+                Open board — awaiting an installer
+              </p>
+            ) : (
+              <p className="flex items-center gap-2.5 text-sm">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest font-display text-sm font-semibold text-white">
+                  {job.partyLabel!.charAt(0)}
+                </span>
+                <span>
+                  <strong>{job.partyLabel}</strong>
+                  <span className="text-forest/60"> • Your installer</span>
+                </span>
+              </p>
+            )}
+            <Link
+              href={`/jobs/${job.id}`}
+              className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-forest hover:text-accent-dark"
+            >
+              View job <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LiveAgentDashboard({
   data,
   signsOut,
@@ -47,38 +122,20 @@ function LiveAgentDashboard({
   data: AgentDashboardData;
   signsOut: SignOut[];
 }) {
+  const activeJob =
+    data.jobs.find((j) => ACTIVE_STATUSES.includes(j.status)) ?? null;
   return (
     <DashboardShell
-      title="Good afternoon"
+      title={marketGreeting(data.name)}
       subtitle="Manage your listings, installations and sign inventory."
       nav={NAV}
       active="Home"
     >
-      <section className="rounded-xl bg-navy p-5 text-white">
-        <p className="text-sm font-medium text-white/70">Your operations</p>
-        <div className="mt-3 grid grid-cols-3 gap-4">
-          <div>
-            <p className="text-3xl font-extrabold">{data.totalJobs}</p>
-            <p className="text-sm text-white/70">Jobs posted</p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold">{data.inProgress}</p>
-            <p className="text-sm text-white/70">In progress</p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold">{data.completed}</p>
-            <p className="text-sm text-white/70">Completed</p>
-          </div>
-        </div>
-        <Link
-          href="/order"
-          className="mt-5 flex items-center justify-center gap-2 rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark"
-        >
-          <Plus className="h-4 w-4" /> Create new order
-        </Link>
-      </section>
+      <QuickOrderBox />
 
-      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {activeJob && <ActiveOrderCard job={activeJob} />}
+
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Pending orders" value={String(data.pendingOrders)} />
         <StatCard
           label="Spent this month"
@@ -93,26 +150,30 @@ function LiveAgentDashboard({
         <StatCard label="Completed" value={String(data.completed)} />
       </div>
 
-      <section className="mt-6">
+      <section className="mt-7">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Signs currently out</h2>
-          <span className="text-sm text-navy/60">
-            {signsOut.length} sign{signsOut.length === 1 ? "" : "s"} in the
-            ground
-          </span>
+          <h2 className="font-display text-xl font-semibold">
+            Signs currently out
+          </h2>
+          <Link
+            href="/agent/signs"
+            className="text-sm font-semibold text-accent-dark hover:underline"
+          >
+            See all
+          </Link>
         </div>
         <SignsOutList signs={signsOut} />
       </section>
 
-      <section className="mt-6">
+      <section className="mt-7">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Your jobs</h2>
+          <h2 className="font-display text-xl font-semibold">Your jobs</h2>
           <Link href="/order" className="text-sm font-semibold text-accent-dark">
             New order
           </Link>
         </div>
         {data.jobs.length === 0 ? (
-          <p className="mt-3 rounded-xl bg-card p-6 text-sm text-navy/70 ring-1 ring-navy/5">
+          <p className="mt-3 rounded-[20px] bg-card p-6 text-sm text-forest/70 ring-1 ring-line">
             No jobs yet — when you post an order it will show up here with
             its live status.
           </p>
@@ -122,16 +183,16 @@ function LiveAgentDashboard({
               <li key={job.id}>
                 <Link
                   href={`/jobs/${job.id}`}
-                  className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5 transition hover:ring-accent/40"
+                  className="flex items-center justify-between rounded-[20px] bg-card p-4 shadow-sm ring-1 ring-line transition hover:ring-accent/50"
                 >
                   <div>
                     <p className="font-semibold">{job.address}</p>
-                    <p className="text-sm text-navy/60">
-                      {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
+                    <p className="text-sm text-forest/60">
+                      {job.city} · {serviceLabel(job.service)} · {job.scheduledDate}
                     </p>
-                    <p className="text-sm text-navy/60">{job.partyLabel}</p>
+                    <p className="text-sm text-forest/60">{job.partyLabel}</p>
                   </div>
-                  <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+                  <span className="shrink-0 rounded-full bg-sage-pale px-2.5 py-1 text-xs font-semibold text-forest">
                     {statusLabel(job.status)}
                   </span>
                 </Link>
@@ -146,6 +207,7 @@ function LiveAgentDashboard({
 
 function DemoAgentDashboard() {
   const active = seedJobs.filter((j) => j.status === "completed").length;
+  const demoActive = seedJobs[0];
   const demoSignsOut: SignOut[] = seedJobs
     .filter((j) => j.service === "installation" && j.status === "completed")
     .map((j) => ({
@@ -165,48 +227,59 @@ function DemoAgentDashboard() {
       placementNotes: null,
       installedDate: j.scheduledDate,
       hasProofPhoto: false,
+      photoUrl: null,
       bundle: false,
       bundleRemovalBooked: false,
     }));
   return (
     <DashboardShell
-      title="Good afternoon"
+      title={marketGreeting(null)}
       subtitle="Manage your listings, installations and sign inventory."
       nav={NAV}
       active="Home"
     >
       <div className="mb-4 flex items-center gap-2">
         <DemoBadge />
-        <span className="text-xs text-navy/50">
+        <span className="text-xs text-forest/50">
           Dashboard shell — sample data, live wiring next
         </span>
       </div>
 
-      <section className="rounded-xl bg-navy p-5 text-white">
-        <p className="text-sm font-medium text-white/70">Your operations</p>
-        <div className="mt-3 grid grid-cols-3 gap-4">
-          <div>
-            <p className="text-3xl font-extrabold">12</p>
-            <p className="text-sm text-white/70">Active signs</p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold">3</p>
-            <p className="text-sm text-white/70">Scheduled</p>
-          </div>
-          <div>
-            <p className="text-3xl font-extrabold">2</p>
-            <p className="text-sm text-white/70">Removals</p>
+      <QuickOrderBox />
+
+      <section className="mt-6">
+        <h2 className="font-display text-xl font-semibold">Active order</h2>
+        <div className="mt-3 overflow-hidden rounded-[20px] bg-card shadow-sm ring-1 ring-line">
+          <SchematicMap pins={[]} decorativePin className="h-44 rounded-none ring-0" />
+          <div className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-display text-[1.45rem] font-semibold leading-tight">
+                  {demoActive.address}
+                </p>
+                <p className="mt-0.5 text-sm text-forest/60">
+                  {demoActive.city} · {serviceLabel(demoActive.service)} ·{" "}
+                  {demoActive.scheduledDate}
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sage-pale px-3 py-1.5 text-[13px] font-semibold text-forest">
+                ✓ {statusLabel(demoActive.status)}
+              </span>
+            </div>
+            <p className="mt-4 flex items-center gap-2.5 text-sm">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest font-display text-sm font-semibold text-white">
+                S
+              </span>
+              <span>
+                <strong>{demoActive.installerBusiness}</strong>
+                <span className="text-forest/60"> • Your installer</span>
+              </span>
+            </p>
           </div>
         </div>
-        <Link
-          href="/order"
-          className="mt-5 flex items-center justify-center gap-2 rounded-md bg-accent px-4 py-3 font-semibold text-white hover:bg-accent-dark"
-        >
-          <Plus className="h-4 w-4" /> Create new order
-        </Link>
       </section>
 
-      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Pending orders" value="2" />
         <StatCard
           label="Spent this month"
@@ -217,17 +290,21 @@ function DemoAgentDashboard() {
         <StatCard label="Completed (demo)" value={String(active)} />
       </div>
 
-      <section className="mt-6">
+      <section className="mt-7">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Signs currently out</h2>
-          <span className="text-sm text-navy/60">Sample data</span>
+          <h2 className="font-display text-xl font-semibold">
+            Signs currently out
+          </h2>
+          <span className="text-sm text-forest/60">Sample data</span>
         </div>
         <SignsOutList signs={demoSignsOut} demo />
       </section>
 
-      <section className="mt-6">
+      <section className="mt-7">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Upcoming installations</h2>
+          <h2 className="font-display text-xl font-semibold">
+            Upcoming installations
+          </h2>
           <Link href="/order" className="text-sm font-semibold text-accent-dark">
             New order
           </Link>
@@ -236,26 +313,21 @@ function DemoAgentDashboard() {
           {seedJobs.map((job) => (
             <li
               key={job.id}
-              className="flex items-center justify-between rounded-xl bg-card p-4 shadow-sm ring-1 ring-navy/5"
+              className="flex items-center justify-between rounded-[20px] bg-card p-4 shadow-sm ring-1 ring-line"
             >
               <div>
                 <p className="font-semibold">{job.address}</p>
-                <p className="text-sm text-navy/60">
-                  {job.city} · {statusLabel(job.service)} · {job.scheduledDate}
+                <p className="text-sm text-forest/60">
+                  {job.city} · {serviceLabel(job.service)} · {job.scheduledDate}
                 </p>
               </div>
-              <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-navy/70 ring-1 ring-navy/10">
+              <span className="rounded-full bg-sage-pale px-2.5 py-1 text-xs font-semibold text-forest">
                 {statusLabel(job.status)}
               </span>
             </li>
           ))}
         </ul>
       </section>
-
-      <p className="mt-6 rounded-lg bg-card p-4 text-sm text-navy/60 ring-1 ring-navy/5">
-        Coming with the live build: your interactive property map (Soldview
-        Live), in-app messages, notifications, and your real sign inventory.
-      </p>
     </DashboardShell>
   );
 }

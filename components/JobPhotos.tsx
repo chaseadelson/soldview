@@ -17,18 +17,28 @@
  * via signed URLs. GPS alone is never proof — the photo is.
  *
  * Two presentations:
- *   variant="stage"   — run mode Stage 3: a large dashed capture area
- *                       with a camera medallion; the whole area is the
- *                       button and it opens the camera directly. The
- *                       page only renders this once the job is at the
- *                       property (arrived onward) — never before.
+ *   variant="stage"   — run mode Stage 3 (v3.0): the camera card
+ *                       from the owner's mockups — full-bleed photo
+ *                       (or placeholder with corner brackets),
+ *                       address + status overlaid, and a bottom
+ *                       control bar whose big shutter button opens
+ *                       the camera directly. The page only renders
+ *                       this once the job is at the property
+ *                       (arrived onward) — never before.
  *   variant="display" — watch mode: the photo (or a quiet placeholder)
  *                       with the AI badge, no card chrome.
  */
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import {
+  Camera,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldQuestion,
+} from "lucide-react";
 import type { JobStatusId, ServiceId } from "@/lib/config";
 import { photoSlotFor } from "@/lib/photoSlot";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -56,7 +66,7 @@ function AiBadge({
   if (!verdict) {
     if (aiConfigured) return null; // check pending or not run — stay quiet
     return (
-      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-navy/60 ring-1 ring-navy/10">
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-forest/60 ring-1 ring-forest/10">
         <ShieldQuestion className="h-4 w-4" aria-hidden /> AI check: not
         switched on yet
       </p>
@@ -81,7 +91,7 @@ function AiBadge({
           ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
           : bad
             ? "bg-red-50 text-red-800 ring-red-200"
-            : "bg-cream text-navy/60 ring-navy/10"
+            : "bg-cream text-forest/60 ring-forest/10"
       }`}
       title={note ?? undefined}
     >
@@ -111,6 +121,11 @@ export default function JobPhotos({
   photoAiNote,
   aiConfigured,
   variant = "display",
+  overlayAddress,
+  overlayCity,
+  overlayStatusLabel,
+  qrHref = "#qr-scan",
+  accessHref = "#job-messages",
 }: {
   jobId: string;
   service: ServiceId;
@@ -126,6 +141,15 @@ export default function JobPhotos({
   /** Server-known: OPENAI_API_KEY present (badge wording only). */
   aiConfigured: boolean;
   variant?: "stage" | "display";
+  /** Stage variant (v3.0 camera card): the address + status chip
+   *  overlaid on the photo, as in the owner's mockup. */
+  overlayAddress?: string;
+  overlayCity?: string;
+  overlayStatusLabel?: string;
+  /** Anchor targets for the camera card's QR / Access controls —
+   *  they scroll to the existing scanner and messaging sections. */
+  qrHref?: string;
+  accessHref?: string;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -221,56 +245,104 @@ export default function JobPhotos({
   ) : null;
 
   if (stage) {
+    // ── v3.0 camera card (from the owner's mockup) ────────────────
+    // Full-bleed photo (or camera placeholder with corner brackets),
+    // address + status chip overlaid at the top, and a bottom
+    // control bar: QR scan · big shutter · Access needed. The
+    // shutter is the SAME capture/upload as always — the photo
+    // still completes the job; only the presentation changed. The
+    // QR and Access controls anchor to the existing scanner and
+    // messaging sections below.
+    const cornerCls = "pointer-events-none absolute h-9 w-9 border-white drop-shadow-[0_1px_2px_rgba(23,64,46,0.45)]";
     return (
       <div>
         {fileInput}
-        {url ? (
-          <>
-            {/* Signed storage URL — plain <img> is deliberate (next/image
-                would need the storage host allow-listed for a private bucket). */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+        <div className="relative overflow-hidden rounded-[28px] shadow-lg ring-1 ring-line">
+          {url ? (
+            // Signed storage URL — plain <img> is deliberate (next/image
+            // would need the storage host allow-listed for a private bucket).
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={url}
               alt={`${slot.label} for this job`}
-              className="aspect-[4/3] w-full rounded-3xl object-cover shadow-md ring-1 ring-navy/10"
+              className="aspect-[4/5] w-full object-cover sm:aspect-[4/3]"
             />
-            <AiBadge
-              verdict={photoAiVerdict}
-              note={photoAiNote}
-              aiConfigured={aiConfigured}
-              hasPhoto={Boolean(path)}
-            />
-            {canUpload && (
+          ) : (
+            <div className="flex aspect-[4/5] w-full flex-col items-center justify-center bg-gradient-to-b from-sage-pale via-sage to-sage-mid px-6 text-center sm:aspect-[4/3]">
+              <Camera className="h-12 w-12 text-forest/35" aria-hidden />
+              <p className="mt-3 max-w-[16rem] text-sm font-medium text-forest/60">
+                {path
+                  ? "Photo on file — preview unavailable"
+                  : "Frame the sign, then tap the shutter — uploading the photo finishes the job."}
+              </p>
+            </div>
+          )}
+
+          {/* corner brackets */}
+          <span className={`${cornerCls} left-4 top-24 border-l-[3px] border-t-[3px] rounded-tl-2xl`} aria-hidden />
+          <span className={`${cornerCls} right-4 top-24 border-r-[3px] border-t-[3px] rounded-tr-2xl`} aria-hidden />
+          <span className={`${cornerCls} bottom-32 left-4 border-b-[3px] border-l-[3px] rounded-bl-2xl`} aria-hidden />
+          <span className={`${cornerCls} bottom-32 right-4 border-b-[3px] border-r-[3px] rounded-br-2xl`} aria-hidden />
+
+          {/* top overlay: address + status */}
+          <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-forest-deep/70 via-forest-deep/30 to-transparent px-5 pb-10 pt-4">
+            {overlayAddress && (
+              <p className="font-display text-[1.45rem] font-semibold leading-tight text-white drop-shadow">
+                {overlayAddress}
+              </p>
+            )}
+            {overlayCity && (
+              <p className="text-sm font-medium text-white/85 drop-shadow">
+                {overlayCity}
+              </p>
+            )}
+            {overlayStatusLabel && (
+              <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-sage-pale px-3 py-1.5 text-[13px] font-bold text-forest shadow">
+                ✓ {overlayStatusLabel}
+              </span>
+            )}
+          </div>
+
+          {/* bottom control bar */}
+          <div className="absolute inset-x-0 bottom-0 bg-forest-deep/92 px-5 pb-5 pt-3 backdrop-blur-sm">
+            <p className="text-center text-[15px] font-semibold text-white">
+              {busy
+                ? "Uploading…"
+                : url || path
+                  ? "Photo on file — tap the shutter to replace it"
+                  : "Take photo to complete"}
+            </p>
+            <div className="mt-2.5 flex items-end justify-between">
+              <a
+                href={qrHref}
+                className="flex w-20 flex-col items-center gap-1.5 text-white/90 transition hover:text-white"
+              >
+                <QrCode className="h-7 w-7" aria-hidden />
+                <span className="text-xs font-medium">QR scan</span>
+              </a>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !canUpload}
                 onClick={() => inputRef.current?.click()}
-                className="mt-4 min-h-12 w-full rounded-2xl text-sm font-semibold text-navy/60 ring-1 ring-navy/15 transition-colors hover:text-navy disabled:opacity-60"
+                aria-label={`Take the ${slot.label.toLowerCase()} — uploading it finishes the job`}
+                className="h-[4.4rem] w-[4.4rem] shrink-0 rounded-full bg-white shadow-lg ring-4 ring-accent/80 transition-transform duration-150 hover:scale-[1.03] active:scale-95 disabled:opacity-60"
+              />
+              <a
+                href={accessHref}
+                className="flex w-20 flex-col items-center gap-1.5 text-white/90 transition hover:text-white"
               >
-                {busy ? "Uploading…" : `Replace ${slot.label.toLowerCase()}`}
-              </button>
-            )}
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={busy || !canUpload}
-            onClick={() => inputRef.current?.click()}
-            className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-navy/25 bg-white/70 px-6 text-center shadow-sm transition-all duration-150 hover:border-accent/60 active:scale-[0.99] disabled:opacity-60"
-          >
-            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-accent shadow-lg shadow-accent/30">
-              <Camera className="h-9 w-9 text-white" aria-hidden />
-            </span>
-            <span className="mt-5 text-xl font-bold text-navy">
-              {busy ? "Uploading…" : `Take the ${slot.label.toLowerCase()}`}
-            </span>
-            <span className="mt-1.5 text-sm text-navy/55">
-              {path
-                ? "Photo on file — preview unavailable"
-                : "Tap to open the camera — uploading it finishes the job."}
-            </span>
-          </button>
-        )}
+                <Lock className="h-7 w-7" aria-hidden />
+                <span className="text-xs font-medium">Access needed</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <AiBadge
+          verdict={photoAiVerdict}
+          note={photoAiNote}
+          aiConfigured={aiConfigured}
+          hasPhoto={Boolean(path)}
+        />
         {errorBox}
       </div>
     );
@@ -283,10 +355,10 @@ export default function JobPhotos({
         <img
           src={url}
           alt={`${slot.label} for this job`}
-          className="aspect-[4/3] w-full rounded-3xl object-cover shadow-md ring-1 ring-navy/10"
+          className="aspect-[4/3] w-full rounded-3xl object-cover shadow-md ring-1 ring-forest/10"
         />
       ) : (
-        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-3xl bg-white/60 text-navy/40 ring-1 ring-navy/5">
+        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-3xl bg-white/60 text-forest/40 ring-1 ring-forest/5">
           <Camera className="h-8 w-8" aria-hidden />
           <p className="mt-2 px-6 text-center text-sm">
             {path
@@ -307,7 +379,7 @@ export default function JobPhotos({
           type="button"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
-          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-base font-semibold text-white transition-transform duration-150 hover:bg-accent-dark active:scale-[0.98] disabled:opacity-60"
+          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-forest px-4 py-3 text-base font-semibold text-white transition-transform duration-150 hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60"
         >
           <Camera className="h-5 w-5" aria-hidden />
           {busy
