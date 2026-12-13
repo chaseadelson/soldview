@@ -10,8 +10,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 /**
  * /installer/settings — storefront + account editing. Writes land on
- * installer_profiles / profiles (own rows, RLS-scoped) and the
- * marketplace reflects them immediately.
+ * installer_profiles / profiles (own rows, RLS-scoped) and the order
+ * flow's installer suggestions reflect them immediately.
  */
 export default async function InstallerSettingsPage() {
   await requireRole("installer");

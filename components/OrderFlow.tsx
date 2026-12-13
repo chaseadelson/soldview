@@ -37,6 +37,24 @@
  * carries the bundle marker. A removal drafted from a bundled install
  * whose included removal is still unused arrives bundleCovered and
  * books at $0.
+ *
+ * INSTALLER SUGGESTIONS (v2.9, Chase 2026-12-12): the browsable
+ * marketplace directory is retired — step 4 IS the installer surface
+ * now, and it only ever renders inside this agent-only flow. Two
+ * sections, both filtered to installers covering the chosen city:
+ *  - "Your installers": the agent's own booking history (the
+ *    `history` prop, from lib/data.ts getAgentInstallerHistory),
+ *    most-booked first, each card saying how many times they've
+ *    booked them. Renders only when history exists.
+ *  - "Recommended for this address": everyone else covering the
+ *    city, ordered by rating then completed jobs, each card carrying
+ *    a "why they fit" line built only from real fields (coverage,
+ *    completed jobs, rating, response/on-time stats, bundle price
+ *    via lib/bundle.ts — the same honesty rules as
+ *    lib/addressCheck.ts).
+ * Plus the open-board option ("First available — no preference"),
+ * which keeps the job unassigned exactly as before. When nobody
+ * covers the city, the step says so plainly.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -82,6 +100,13 @@ export interface OrderFlowInitial {
   bundleUsed?: boolean;
 }
 
+/** One row of the agent's booking history for step 4's
+ *  "Your installers" section (live mode only; empty in demo mode). */
+export interface OrderHistoryEntry {
+  installer: SeedInstaller;
+  bookings: number;
+}
+
 const STEPS = ["Service", "Property", "Equipment", "Installer", "Review"];
 
 // ── Dictation (Web Speech API, where the browser offers it) ────────────────
@@ -114,10 +139,12 @@ export default function OrderFlow({
   installers,
   live,
   initial,
+  history = [],
 }: {
   installers: SeedInstaller[];
   live: boolean;
   initial?: OrderFlowInitial;
+  history?: OrderHistoryEntry[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -195,6 +222,69 @@ export default function OrderFlow({
 
   const serviceLabel =
     platformConfig.services.find((s) => s.id === service)?.label ?? service;
+
+  // ── Step 4 suggestions (v2.9) ─────────────────────────────────────
+  // Both sections only ever offer installers covering the chosen
+  // city — coverage is never implied for anyone else. "Your
+  // installers" keeps the history order (most-booked, then most
+  // recent — set server-side); "Recommended" is everyone else who
+  // covers the city, best rating first, then most jobs completed.
+  const yourInstallers = history.filter((h) =>
+    h.installer.coverageTowns.includes(city),
+  );
+  const yourInstallerIds = new Set(yourInstallers.map((h) => h.installer.id));
+  const recommendedInstallers = installers
+    .filter(
+      (i) => i.coverageTowns.includes(city) && !yourInstallerIds.has(i.id),
+    )
+    .sort((a, b) => b.rating - a.rating || b.jobsCompleted - a.jobsCompleted);
+  const coveringCount = yourInstallers.length + recommendedInstallers.length;
+
+  /** The "why they fit" line — real fields only, nothing invented. */
+  function whyFitLine(i: SeedInstaller): string {
+    const bundleCents =
+      service === "installation" ? resolveBundlePriceCents(i) : null;
+    return [
+      `Covers ${city}`,
+      i.jobsCompleted > 0
+        ? `${i.jobsCompleted} job${i.jobsCompleted === 1 ? "" : "s"} completed`
+        : null,
+      i.reviewCount > 0
+        ? `${i.rating.toFixed(1)}★ (${i.reviewCount} review${i.reviewCount === 1 ? "" : "s"})`
+        : "No reviews yet",
+      i.onTimePct != null ? `${i.onTimePct}% on time` : null,
+      i.responseTime ? `responds ${i.responseTime}` : null,
+      i.availableThisWeek ? "available this week" : "booked out",
+      bundleCents != null
+        ? `bundle ${formatCents(bundleCents)} incl. removal`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  function installerButton(i: SeedInstaller, bookedLine?: string) {
+    return (
+      <button
+        key={i.id}
+        type="button"
+        onClick={() => setInstallerId(i.id)}
+        className={`w-full rounded-lg border p-4 text-left ${
+          installerId === i.id
+            ? "border-accent bg-accent/5 ring-1 ring-accent"
+            : "border-navy/10 hover:border-navy/30"
+        }`}
+      >
+        <span className="font-semibold">{i.businessName}</span>
+        {bookedLine && (
+          <span className="block text-sm font-medium text-accent-dark">
+            {bookedLine}
+          </span>
+        )}
+        <span className="block text-sm text-navy/60">{whyFitLine(i)}</span>
+      </button>
+    );
+  }
 
   function toggleEquipment(item: string) {
     setEquipment((prev) =>
@@ -636,9 +726,10 @@ export default function OrderFlow({
           <div>
             <h2 className="font-semibold">Choose an installer</h2>
             <p className="mt-1 text-sm text-navy/60">
-              Or post to the open board and let available installers claim it.
-              (Smart matching from Soldview Intelligence ranks this list in a
-              later phase.)
+              Suggested for {address.trim() ? `${address.trim()}, ` : ""}
+              {city} — based on who covers the address and who
+              you&apos;ve booked before. Or post to the open board and
+              let the first available installer claim it.
             </p>
             <div className="mt-4 space-y-3">
               <button
@@ -650,56 +741,49 @@ export default function OrderFlow({
                     : "border-navy/10 hover:border-navy/30"
                 }`}
               >
-                <span className="font-semibold">Open board</span>
+                <span className="font-semibold">First available</span>
                 <span className="block text-sm text-navy/60">
-                  First available verified installer claims the job.
+                  No preference — the first available verified installer
+                  claims the job.
                 </span>
               </button>
-              {installers
-                .filter((i) => i.coverageTowns.includes(city))
-                .map((i) => {
-                  const bundleCents =
-                    service === "installation"
-                      ? resolveBundlePriceCents(i)
-                      : null;
-                  const meta = [
-                    i.reviewCount > 0
-                      ? `${i.rating.toFixed(1)}★ (${i.reviewCount})`
-                      : "No reviews yet",
-                    i.onTimePct != null ? `${i.onTimePct}% on time` : null,
-                    i.responseTime ? `responds ${i.responseTime}` : null,
-                    i.availableThisWeek ? "available this week" : "booked out",
-                    bundleCents != null
-                      ? `bundle ${formatCents(bundleCents)} incl. removal`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <button
-                      key={i.id}
-                      type="button"
-                      onClick={() => setInstallerId(i.id)}
-                      className={`w-full rounded-lg border p-4 text-left ${
-                        installerId === i.id
-                          ? "border-accent bg-accent/5 ring-1 ring-accent"
-                          : "border-navy/10 hover:border-navy/30"
-                      }`}
-                    >
-                      <span className="font-semibold">{i.businessName}</span>
-                      <span className="block text-sm text-navy/60">{meta}</span>
-                    </button>
-                  );
-                })}
-              {live &&
-                installers.filter((i) => i.coverageTowns.includes(city))
-                  .length === 0 && (
-                  <p className="rounded-lg bg-cream p-4 text-sm text-navy/60 ring-1 ring-navy/5">
-                    No installers cover {city} yet — the open board is the
-                    way to go for now.
-                  </p>
-                )}
             </div>
+
+            {yourInstallers.length > 0 && (
+              <>
+                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-navy/50">
+                  Your installers
+                </h3>
+                <div className="mt-2 space-y-3">
+                  {yourInstallers.map((h) =>
+                    installerButton(
+                      h.installer,
+                      `You've booked ${h.installer.businessName} ${h.bookings} time${h.bookings === 1 ? "" : "s"}`,
+                    ),
+                  )}
+                </div>
+              </>
+            )}
+
+            {recommendedInstallers.length > 0 && (
+              <>
+                <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-navy/50">
+                  Recommended for this address
+                </h3>
+                <div className="mt-2 space-y-3">
+                  {recommendedInstallers.map((i) => installerButton(i))}
+                </div>
+              </>
+            )}
+
+            {live && coveringCount === 0 && (
+              <p className="mt-4 rounded-lg bg-cream p-4 text-sm text-navy/60 ring-1 ring-navy/5">
+                No installer on Soldview covers {city} yet — nobody has
+                listed it in their coverage. You can still post to the
+                open board, but there&apos;s no local installer to
+                suggest for this address today.
+              </p>
+            )}
           </div>
         )}
 

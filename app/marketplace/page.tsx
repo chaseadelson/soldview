@@ -1,27 +1,22 @@
-import MarketplaceClient from "@/components/MarketplaceClient";
-import { getCurrentRole } from "@/lib/auth";
-import { getMarketplaceInstallers } from "@/lib/data";
+import { redirect } from "next/navigation";
+import { getCurrentRole, roleHome } from "@/lib/auth";
 
 /**
- * /marketplace — installer directory.
+ * /marketplace — retired as a browsable installer directory (v2.9,
+ * Chase 2026-12-12). Installer suggestions now live inside the order
+ * flow, right after the property step: "Your installers" (the agent's
+ * own booking history) and "Recommended for this address".
  *
- * Live path: with Supabase configured and a session present, listings come
- * from installer_profiles + profiles + review aggregates (see lib/data.ts).
- * The draft RLS is authenticated-only, so anonymous visitors — and demo
- * mode — get the lib/seed.ts listings, still labelled as demo data.
- *
- * Booking CTAs on the cards are agent-only (Chase's rule, 2026-12-06):
- * a signed-in installer or admin browsing the directory sees the
- * listings without any Book button. Signed-out visitors and agents
- * (and demo mode, where getCurrentRole is null) keep them.
+ * This route only redirects:
+ *  - agents → the order flow, where the suggestions live;
+ *  - signed-out visitors and demo mode (role is null) → the order
+ *    flow too (it routes signed-out visitors on to /login);
+ *  - installers and admins → their own dashboards. Installer accounts
+ *    never see a booking surface, and there is no directory left for
+ *    anyone to browse.
  */
 export default async function MarketplacePage() {
-  const { installers, live } = await getMarketplaceInstallers();
   const role = await getCurrentRole();
-  const canBook = role === null || role === "agent";
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <MarketplaceClient installers={installers} live={live} canBook={canBook} />
-    </div>
-  );
+  if (role === "installer" || role === "admin") redirect(roleHome[role]);
+  redirect("/order");
 }

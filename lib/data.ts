@@ -219,7 +219,7 @@ export function isTerminalJobStatus(status: JobStatusId): boolean {
   return TERMINAL_JOB_STATUSES.includes(status);
 }
 
-// ── Marketplace ─────────────────────────────────────────────────────────────
+// ── Installer listings & order-flow suggestions ─────────────────────────────
 
 interface InstallerProfileRow {
   profile_id: string;
@@ -242,10 +242,14 @@ function formatResponseTime(mins: number | null): string | null {
 }
 
 /**
- * Marketplace listings. Live rows (installer_profiles + profiles + review
+ * Installer listings. Live rows (installer_profiles + profiles + review
  * aggregates) whenever a signed-in session can read them; the labelled
  * seed listings otherwise — demo mode, signed out, or an empty database.
  * The `live` flag tells the UI whether the demo labeling applies.
+ *
+ * Since v2.9 there is no browsable marketplace page: these listings
+ * power the order flow's installer suggestions ("Your installers" +
+ * "Recommended for this address"), which only agents ever see.
  */
 export async function getMarketplaceInstallers(): Promise<{
   installers: SeedInstaller[];
@@ -339,6 +343,59 @@ export async function getMarketplaceInstallers(): Promise<{
   });
 
   return { installers, live: true };
+}
+
+export interface AgentInstallerHistoryEntry {
+  installerId: string;
+  /** How many jobs this agent has booked with the installer. */
+  bookings: number;
+  /** ISO timestamp of the most recent booking with them. */
+  lastBookedAt: string;
+}
+
+/**
+ * The signed-in agent's booking history, grouped by installer — the
+ * source for the order flow's "Your installers" section (v2.9).
+ * Cancelled jobs don't count (the job never happened). Ordered
+ * most-booked first, most recent first on ties. Empty in demo mode /
+ * signed out / no history — the section simply doesn't render.
+ */
+export async function getAgentInstallerHistory(): Promise<
+  AgentInstallerHistoryEntry[]
+> {
+  const supabase = await createServerClient();
+  if (!supabase) return [];
+  const userId = await currentUserId(supabase);
+  if (!userId) return [];
+
+  const { data } = await supabase
+    .from("jobs")
+    .select("installer_id, created_at")
+    .eq("agent_id", userId)
+    .not("installer_id", "is", null)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const rows = (data ?? []) as { installer_id: string; created_at: string }[];
+
+  const byInstaller = new Map<string, AgentInstallerHistoryEntry>();
+  for (const r of rows) {
+    const agg = byInstaller.get(r.installer_id);
+    if (agg) {
+      agg.bookings += 1;
+    } else {
+      // Rows arrive newest-first, so the first sighting is the latest.
+      byInstaller.set(r.installer_id, {
+        installerId: r.installer_id,
+        bookings: 1,
+        lastBookedAt: r.created_at,
+      });
+    }
+  }
+  return [...byInstaller.values()].sort(
+    (a, b) =>
+      b.bookings - a.bookings || b.lastBookedAt.localeCompare(a.lastBookedAt),
+  );
 }
 
 // ── Agent dashboard ─────────────────────────────────────────────────────────

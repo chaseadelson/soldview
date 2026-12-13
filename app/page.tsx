@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { formatCents, platformConfig } from "@/lib/config";
 import { applyFoundingDiscount, getPricing, type Pricing } from "@/lib/data";
+import { createServerClient } from "@/lib/supabase/server";
 
 const { coverage } = platformConfig;
 
@@ -46,6 +47,16 @@ export default async function LandingPage() {
   // otherwise — see lib/data.ts getPricing.
   const pricing = await getPricing();
   const plans = buildPlans(pricing);
+  // No subscription marketing for signed-in users (v2.9, Chase
+  // 2026-12-12): once an account exists, the pricing section below
+  // is hidden for every role. Plan/billing info lives in the agent
+  // and installer settings pages instead. Logged-out visitors (and
+  // demo mode, where there is no session) still see pricing.
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
+  const signedIn = user != null;
   return (
     <div>
       {/* Hero */}
@@ -78,7 +89,7 @@ export default async function LandingPage() {
               Book an installation <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              href="/marketplace"
+              href="/order"
               className="inline-flex items-center gap-2 rounded-md border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
             >
               <Search className="h-4 w-4" /> Find an installer
@@ -125,7 +136,9 @@ export default async function LandingPage() {
       </section>
 
       {/* Pricing — values come from the settings table when readable,
-          else lib/config.ts (which mirrors it). PROTOTYPE PRICING, not final. */}
+          else lib/config.ts (which mirrors it). PROTOTYPE PRICING, not
+          final. Hidden entirely for signed-in users (v2.9). */}
+      {!signedIn && (
       <section className="mx-auto max-w-6xl px-4 pb-16">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -183,6 +196,7 @@ export default async function LandingPage() {
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

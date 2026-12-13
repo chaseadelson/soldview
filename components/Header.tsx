@@ -29,9 +29,9 @@ export default async function Header() {
           </span>
         </Link>
         <nav className="hidden items-center gap-6 text-sm font-medium sm:flex">
-          <Link href="/marketplace" className="hover:text-accent">
-            Marketplace
-          </Link>
+          {/* No Marketplace link (v2.9): the browsable directory is
+              retired — installer suggestions live inside the order
+              flow, so there is no directory for any role to visit. */}
           {/* Booking is an agent action (Chase's rule, 2026-12-06):
               installers and admins never see a Book CTA — not hidden,
               not disabled, absent. Signed-out visitors keep it. */}

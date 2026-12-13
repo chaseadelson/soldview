@@ -3,15 +3,16 @@
  *
  * Every item here MUST land on a working page (Chase's field rule,
  * 2026-12-03: no dead nav). Installer: Home, Jobs, Routes, Inventory,
- * Account. Agent: Home, Explore, Orders, Post job, Account — the old
+ * Account. Agent: Home, Orders, Post job, Account — the old
  * "Messages" item pointed at a page that doesn't exist, so it became
- * the order flow until messaging is real.
+ * the order flow until messaging is real. The agent "Explore" item
+ * (the marketplace directory) was retired in v2.9: installer
+ * suggestions live inside the order flow now.
  */
 
 import {
   Boxes,
   ClipboardList,
-  Compass,
   Home,
   Map,
   PlusCircle,
@@ -29,7 +30,6 @@ export const installerNav: NavItem[] = [
 
 export const agentNav: NavItem[] = [
   { label: "Home", href: "/agent", icon: Home },
-  { label: "Explore", href: "/marketplace", icon: Compass },
   { label: "Orders", href: "/agent/orders", icon: ClipboardList },
   { label: "Post job", href: "/order", icon: PlusCircle },
   { label: "Account", href: "/agent/settings", icon: User },

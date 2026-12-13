@@ -1,7 +1,14 @@
 import { redirect } from "next/navigation";
-import OrderFlow, { type OrderFlowInitial } from "@/components/OrderFlow";
+import OrderFlow, {
+  type OrderFlowInitial,
+  type OrderHistoryEntry,
+} from "@/components/OrderFlow";
 import { getCurrentRole, roleHome } from "@/lib/auth";
-import { getJobDetail, getMarketplaceInstallers } from "@/lib/data";
+import {
+  getAgentInstallerHistory,
+  getJobDetail,
+  getMarketplaceInstallers,
+} from "@/lib/data";
 import { splitComposedNotes } from "@/lib/quickOrder";
 import { seedInstallers } from "@/lib/seed";
 import {
@@ -15,8 +22,10 @@ import {
  * Demo mode: the flow runs on labelled seed installers and submits
  * nothing. Live mode: booking is an agent action — signed-out visitors
  * are routed to /login with a return path, other roles to their own
- * dashboard — and the installer picker reads live installer_profiles
- * (an empty database means open-board only, never fake installers).
+ * dashboard — and the installer suggestions read live
+ * installer_profiles plus the agent's own booking history (the
+ * "Your installers" section, v2.9). An empty database means
+ * open-board only, never fake installers.
  *
  * ?removalOf=<job id> (one-tap install → removal): when the id names
  * one of the agent's OWN completed installations, the flow opens as a
@@ -53,6 +62,16 @@ export default async function OrderPage({
 
   const { installers, live } = await getMarketplaceInstallers();
   const picker = live ? installers : [];
+
+  // "Your installers" (v2.9): this agent's booking history joined
+  // onto the live listings, most-booked first. History rows whose
+  // installer no longer has a listing drop out silently.
+  const historyRows = live ? await getAgentInstallerHistory() : [];
+  const listingsById = new Map(picker.map((i) => [i.id, i]));
+  const history: OrderHistoryEntry[] = historyRows.flatMap((h) => {
+    const listing = listingsById.get(h.installerId);
+    return listing ? [{ installer: listing, bookings: h.bookings }] : [];
+  });
 
   let initial: OrderFlowInitial | undefined;
   const { removalOf, riderOf } = await searchParams;
@@ -108,7 +127,7 @@ export default async function OrderPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <OrderFlow installers={picker} live initial={initial} />
+      <OrderFlow installers={picker} live initial={initial} history={history} />
     </div>
   );
 }

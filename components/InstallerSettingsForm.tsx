@@ -6,8 +6,8 @@
  * Saves go straight to Supabase with the signed-in user's client:
  * name/phone land on `profiles` (own-row update policy), the
  * storefront fields on `installer_profiles` (own-row update policy).
- * The marketplace reads the same rows live, so edits show up on the
- * installer's listing as soon as they're saved.
+ * The order flow's installer suggestions read the same rows live, so
+ * edits show up in the installer's listing as soon as they're saved.
  */
 
 import { useState } from "react";
@@ -126,7 +126,7 @@ export default function InstallerSettingsForm({
         "Everything else saved. The bundle price needs the latest database update before it can be saved — Hubert has the one-paste step.",
       );
     }
-    setMessage("Saved — your marketplace listing reflects this now.");
+    setMessage("Saved — agents will see this in their installer suggestions now.");
   }
 
   return (
@@ -134,7 +134,7 @@ export default function InstallerSettingsForm({
       <section className="rounded-xl bg-card p-5 shadow-sm ring-1 ring-navy/5">
         <h2 className="font-bold">Storefront</h2>
         <p className="mt-1 text-sm text-navy/60">
-          This is what agents see on the marketplace.
+          This is what agents see when Soldview suggests you for a job.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>

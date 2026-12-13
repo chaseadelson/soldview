@@ -2,16 +2,28 @@ import Link from "next/link";
 import AuthForm from "@/components/AuthForm";
 import AuthShell from "@/components/AuthShell";
 import { formatCents, platformConfig } from "@/lib/config";
+import { createServerClient } from "@/lib/supabase/server";
 
-export default function SignupPage() {
+export default async function SignupPage() {
   const { pricing } = platformConfig;
+  // No subscription marketing for signed-in users (v2.9): the pricing
+  // pitch below only renders for visitors without a session.
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
   return (
     <AuthShell>
       <h1 className="text-xl font-semibold">Create your account</h1>
       <p className="mt-2 text-sm leading-relaxed text-navy/60">
-        Agents {formatCents(pricing.agentMonthlyCents)}/mo · Installers{" "}
-        {formatCents(pricing.installerMonthlyCents)}/mo · Founding members
-        save {pricing.foundingDiscountPct}% (prototype pricing — not final).
+        {!user && (
+          <>
+            Agents {formatCents(pricing.agentMonthlyCents)}/mo · Installers{" "}
+            {formatCents(pricing.installerMonthlyCents)}/mo · Founding members
+            save {pricing.foundingDiscountPct}% (prototype pricing — not
+            final).{" "}
+          </>
+        )}
         Already have an account?{" "}
         <Link
           href="/login"
