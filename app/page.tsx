@@ -1,17 +1,17 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   BadgeCheck,
   Camera,
-  MapPin,
   Search,
   Star,
+  UserPlus,
 } from "lucide-react";
 import { formatCents, platformConfig } from "@/lib/config";
+import { getCurrentRole, roleHome } from "@/lib/auth";
 import { applyFoundingDiscount, getPricing, type Pricing } from "@/lib/data";
 import { createServerClient } from "@/lib/supabase/server";
-
-const { coverage } = platformConfig;
 
 function buildPlans(pricing: Pricing) {
   return [
@@ -20,7 +20,7 @@ function buildPlans(pricing: Pricing) {
       monthlyCents: pricing.agentMonthlyCents,
       blurb: "For agents and brokerages booking sign work.",
       features: [
-        "Browse verified local installers",
+        "Matched with verified local installers",
         "Photo proof on every completed job",
         "Order history and receipts per listing",
         "Saved installers and repeat booking",
@@ -43,6 +43,18 @@ function buildPlans(pricing: Pricing) {
 }
 
 export default async function LandingPage() {
+  // Signed-in users never see this marketing page (v3.1, Chase
+  // 2026-12-15): with a session and a profile role, `/` goes straight
+  // to that role's dashboard — installer → /installer, agent →
+  // /agent, admin → /admin — like signing into an app. Role
+  // resolution is the same helper the /order gate uses
+  // (lib/auth.ts getCurrentRole: profiles.role for the session user,
+  // null in demo mode / signed out / no profiles row yet). A session
+  // without a profiles row falls through and renders the landing
+  // rather than looping (requireRole sends those users here).
+  const role = await getCurrentRole();
+  if (role) redirect(roleHome[role]);
+
   // Settings table when readable (signed-in sessions), config fallback
   // otherwise — see lib/data.ts getPricing.
   const pricing = await getPricing();
@@ -51,7 +63,10 @@ export default async function LandingPage() {
   // 2026-12-12): once an account exists, the pricing section below
   // is hidden for every role. Plan/billing info lives in the agent
   // and installer settings pages instead. Logged-out visitors (and
-  // demo mode, where there is no session) still see pricing.
+  // demo mode, where there is no session) still see pricing. (v3.1:
+  // role'd users are redirected above before ever reaching this, so
+  // the gate now only bites for a session without a profiles row —
+  // kept intact on purpose.)
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -77,9 +92,10 @@ export default async function LandingPage() {
             We Post. <span className="text-sage-mid">You Sell.</span>
           </h1>
           <p className="mt-4 max-w-xl text-lg text-white/80">
-            Soldview is the marketplace for real-estate sign work. Agents find
-            verified local installers, book in minutes, and get photo proof
-            when the job is done. Installers get found — and get booked.
+            Soldview is the marketplace for real-estate sign work. Agents book
+            in minutes — Soldview suggests the right local installer for the
+            address — and get photo proof when the job is done. Installers get
+            found — and get booked.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
@@ -89,16 +105,12 @@ export default async function LandingPage() {
               Book an installation <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              href="/order"
+              href="/signup"
               className="inline-flex items-center gap-2 rounded-2xl border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
             >
-              <Search className="h-4 w-4" /> Find an installer
+              <UserPlus className="h-4 w-4" /> Join as an installer
             </Link>
           </div>
-          <p className="mt-6 flex items-center gap-1.5 text-sm text-white/60">
-            <MapPin className="h-4 w-4" /> Launching in {coverage.launchMarket} —{" "}
-            {coverage.coreTowns.join(", ")}
-          </p>
         </div>
       </section>
 
@@ -109,8 +121,8 @@ export default async function LandingPage() {
           {[
             {
               icon: Search,
-              title: "Find your installer",
-              text: "Compare local installers by reviews, job photos, inventory, price and live availability — not by who picks up the phone.",
+              title: "Get matched",
+              text: "We suggest installers for your address — your regulars first, then the best fit nearby, with reviews and job photos.",
             },
             {
               icon: BadgeCheck,

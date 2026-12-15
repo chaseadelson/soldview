@@ -59,7 +59,7 @@ export default function RootLayout({
               </span>{" "}
               — {platformConfig.brand.tagline}
             </p>
-            <p>Launching in {platformConfig.coverage.launchMarket} · Prototype pricing — not final</p>
+            <p>Prototype pricing — not final</p>
           </div>
         </footer>
       </body>
