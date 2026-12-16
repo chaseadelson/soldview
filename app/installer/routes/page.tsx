@@ -4,7 +4,8 @@ import AdvanceJobButton from "@/components/AdvanceJobButton";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
 import LoadList from "@/components/LoadList";
-import SchematicMap, { projectPoints } from "@/components/SchematicMap";
+import SchematicMap from "@/components/SchematicMap";
+import { projectPoints } from "@/lib/projection";
 import { StatusChip, serviceLabel } from "@/components/JobListRow";
 import { requireRole } from "@/lib/auth";
 import {

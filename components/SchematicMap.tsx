@@ -12,7 +12,10 @@
  * presented as to-scale geography.
  */
 
-import type { GeoPoint } from "@/lib/geocode";
+// Re-exported for existing client-side importers; the implementation
+// lives in lib/projection.ts because server components may not call
+// functions exported from a "use client" module.
+export { projectPoints } from "@/lib/projection";
 
 export interface ProjectedPin {
   /** Percentage positions inside the map box (0–100). */
@@ -22,33 +25,6 @@ export interface ProjectedPin {
   label?: string;
   selected?: boolean;
   onClick?: () => void;
-}
-
-/**
- * Project lat/lng points into percentage positions. Longitude is
- * scaled by cos(mean latitude) (equirectangular). Points are padded
- * into the middle 76% of the box; a single point (or zero span) sits
- * at the centre.
- */
-export function projectPoints(points: GeoPoint[]): { left: number; top: number }[] {
-  if (points.length === 0) return [];
-  const meanLat =
-    points.reduce((s, p) => s + p.lat, 0) / points.length;
-  const kx = Math.cos((meanLat * Math.PI) / 180) || 1;
-  const xs = points.map((p) => p.lon * kx);
-  const ys = points.map((p) => p.lat);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const spanX = maxX - minX;
-  const spanY = maxY - minY;
-  const PAD = 12; // percent kept clear on each side
-  const usable = 100 - PAD * 2;
-  return points.map((_, i) => ({
-    left: spanX < 1e-9 ? 50 : PAD + ((xs[i] - minX) / spanX) * usable,
-    top: spanY < 1e-9 ? 50 : PAD + ((maxY - ys[i]) / spanY) * usable,
-  }));
 }
 
 /* Deterministic block pattern (fixed seed — server and client render
