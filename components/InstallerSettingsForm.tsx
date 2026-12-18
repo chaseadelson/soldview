@@ -11,6 +11,7 @@
  */
 
 import { useState } from "react";
+import SignOutButton from "@/components/SignOutButton";
 import { platformConfig, type ServiceId } from "@/lib/config";
 import type { InstallerSettingsData } from "@/lib/data";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -237,6 +238,12 @@ export default function InstallerSettingsForm({
           {error}
         </p>
       )}
+
+      {/* Sign out lives here now, not in the header (Chase,
+          2026-12-17) — very bottom of settings, below Save. */}
+      <div className="border-t border-forest/10 pt-6">
+        <SignOutButton className="flex w-full items-center justify-center gap-2 rounded-md border border-forest/20 bg-white px-5 py-3 font-semibold text-forest hover:border-forest/40 hover:text-accent-dark disabled:opacity-60" />
+      </div>
     </form>
   );
 }

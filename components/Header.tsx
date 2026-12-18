@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import SignOutButton from "@/components/SignOutButton";
 import { getCurrentRole, roleHome } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
 
@@ -10,8 +9,10 @@ import { createServerClient } from "@/lib/supabase/server";
  * owner's mockups (INSTALLER / AGENT / ADMIN). Role switching lives
  * in the account area in production (permission-controlled), not as
  * a public toggle. When a session exists, the public Log in / Get
- * started links give way to the user's dashboard link and a sign-out
- * control; in demo mode (or signed out) the original links render.
+ * started links give way to the user's dashboard link; in demo mode
+ * (or signed out) the original links render. Sign out is NOT in the
+ * header (Chase, 2026-12-17: it was crammed into the corner and
+ * wrapped on phone) — it lives at the bottom of the settings pages.
  */
 export default async function Header() {
   const supabase = await createServerClient();
@@ -51,7 +52,6 @@ export default async function Header() {
               >
                 Dashboard
               </Link>
-              <SignOutButton />
             </>
           ) : (
             <>
@@ -75,7 +75,6 @@ export default async function Header() {
               </span>
             )}
             <Link href={role ? roleHome[role] : "/"}>Dashboard</Link>
-            <SignOutButton />
           </span>
         ) : (
           <Link
