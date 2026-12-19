@@ -13,11 +13,13 @@ import {
 } from "lucide-react";
 import AutoRefresh from "@/components/AutoRefresh";
 import AssetScanner from "@/components/AssetScanner";
+import JobTracker, { type JobStage } from "@/components/screens/JobTracker";
 import JobActions from "@/components/JobActions";
 import JobMessaging, { type ThreadMessage } from "@/components/JobMessaging";
 import JobPhotos from "@/components/JobPhotos";
 import JobStageActions from "@/components/JobStageActions";
 import { messageBody, messageKind } from "@/lib/jobMessages";
+import { splitComposedNotes } from "@/lib/quickOrder";
 import JobStepper from "@/components/JobStepper";
 import ReviewForm from "@/components/ReviewForm";
 import { roleHome } from "@/lib/auth";
@@ -50,6 +52,40 @@ const PHOTO_STATES: JobStatusId[] = [
   "awaiting_photo_confirmation",
 ];
 const TERMINAL: JobStatusId[] = ["cancelled", "disputed"];
+
+/**
+ * The app's 11-state lifecycle on the JobTracker screen's 4 stages.
+ * requested / awaiting_acceptance map to null — the job has no stage
+ * yet, and the agent keeps the waiting view for those.
+ */
+function trackerStageFor(status: JobStatusId): JobStage | null {
+  switch (status) {
+    case "accepted":
+    case "scheduled":
+      return "accepted";
+    case "en_route":
+      return "en_route";
+    case "arrived":
+    case "in_progress":
+    case "awaiting_photo_confirmation":
+      return "arrived";
+    case "completed":
+      return "done";
+    default:
+      return null;
+  }
+}
+
+function initialsOf(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?"
+  );
+}
 
 const cardShadow =
   "shadow-[0_16px_44px_-18px_rgba(29,70,52,0.28)] ring-1 ring-forest/5";
@@ -162,6 +198,10 @@ export default async function JobPage({
     (job.status === "requested" || job.status === "awaiting_acceptance");
   const runMode = job.isInstaller || canClaim;
   const terminal = TERMINAL.includes(job.status);
+  /** The agent's JobTracker stage (null pre-acceptance / for other
+   *  viewers — they keep the watch view below). */
+  const trackerStage =
+    job.isAgent && !terminal ? trackerStageFor(job.status) : null;
   const slot = photoSlotFor(job.service);
   const photoReady = Boolean(
     slot.kind === "before" ? job.beforePhotoPath : job.afterPhotoPath,
@@ -233,7 +273,7 @@ export default async function JobPage({
             {serviceLabel(job.service)}
           </p>
         </div>
-        {!terminal ? (
+        {!terminal && !trackerStage ? (
           <div className="mt-6">
             <JobStepper status={job.status} />
           </div>
@@ -385,6 +425,12 @@ export default async function JobPage({
               </section>
             )}
           </>
+        ) : trackerStage ? (
+          <AgentTrackerStage
+            job={job}
+            stage={trackerStage}
+            photoProps={photoProps}
+          />
         ) : (
           <WatchStage job={job} photoProps={photoProps} />
         )}
@@ -530,6 +576,95 @@ export default async function JobPage({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Agent watch mode, tracked-job edition (v3.7): the JobTracker
+ * screen (components/screens/JobTracker) carries the stage, the
+ * installer and the agent's own note; the proof photo, the agent
+ * actions and the one-tap removal stay below it, exactly as in the
+ * watch view. Deliberately NOT passed:
+ *  - etaMinutes — no live installer location exists yet.
+ *  - map — real map tiles are a later maps-provider decision; the
+ *    screen's placeholder shows.
+ *  - installer phone — cross-user phone numbers are not readable by
+ *    design (public_profiles exposes name + role only, migration
+ *    …00004), so the call button stays hidden; messaging lives in
+ *    the JobMessaging section under the stage.
+ *  - onMessage — same reason: the messaging section is right below.
+ */
+function AgentTrackerStage({
+  job,
+  stage,
+  photoProps,
+}: {
+  job: JobDetail;
+  stage: JobStage;
+  photoProps: Omit<
+    ComponentProps<typeof JobPhotos>,
+    "canUpload" | "variant"
+  >;
+}) {
+  const installerName =
+    job.installerBusiness ?? job.installerName ?? "Open board";
+  const agentNote = splitComposedNotes(job.notes).notes || undefined;
+  const showPhoto =
+    Boolean(job.beforePhotoPath || job.afterPhotoPath) ||
+    PHOTO_STATES.includes(job.status) ||
+    job.status === "completed";
+
+  return (
+    <section>
+      <JobTracker
+        stage={stage}
+        address={`${job.address}, ${job.city}`}
+        service={serviceLabel(job.service)}
+        installer={{
+          name: installerName,
+          initials: initialsOf(installerName),
+          subtitle: job.installerId
+            ? "Your installer"
+            : "First available claims it",
+        }}
+        agentNote={agentNote}
+        backHref="/agent"
+      />
+
+      {showPhoto && (
+        <div className="mt-7">
+          <JobPhotos {...photoProps} canUpload={false} />
+        </div>
+      )}
+
+      <div className="mt-6">
+        <JobActions
+          jobId={job.id}
+          status={job.status}
+          isAgent
+          isAdmin={false}
+        />
+      </div>
+
+      {job.service === "installation" && job.status === "completed" && (
+        <Link
+          href={`/order?removalOf=${job.id}`}
+          className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-forest px-6 text-base font-bold text-white shadow-lg shadow-forest/25 transition-transform duration-150 hover:bg-forest-light active:scale-[0.98]"
+        >
+          <PackageMinus className="h-5 w-5" aria-hidden />
+          Request removal
+        </Link>
+      )}
+      {job.service === "installation" && job.status === "completed" && (
+        <p className="mt-3 px-1 text-center text-sm leading-relaxed text-forest/55">
+          {job.bundle && !job.bundleRemovalBooked
+            ? "This install was booked as an install + removal bundle — the removal is included, so requesting it books at $0. Same property, sign and notes, pre-filled for your review."
+            : job.bundle && job.bundleRemovalBooked
+              ? "This install's bundle removal has already been booked. A new removal opens pre-filled as usual, at the standard removal rate."
+              : "One tap — the removal opens pre-filled from this install: same property, sign and notes, same installer. You review before it books."}
+        </p>
+      )}
+    </section>
   );
 }
 

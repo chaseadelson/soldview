@@ -1335,6 +1335,18 @@ export interface SignOut {
   placementNotes: string | null;
   /** When the install completed, pre-formatted ("Fri, Dec 5"). */
   installedDate: string;
+  /** The install's completion moment as an ISO timestamp (fallback:
+   *  its scheduled date) — drives the Signs board "15d" counter. */
+  installedAtIso: string | null;
+  /** A removal for this sign is booked and still in flight (not
+   *  completed, not cancelled) — the Signs board's "pending" status.
+   *  Derived like the removal matching above: the one-tap link-back,
+   *  or a plain removal at the same property posted after the install. */
+  removalBooked: boolean;
+  /** When the agent marked this listing sold (jobs.sold_at, migration
+   *  20261219000007); null = not sold — including while that migration
+   *  is unapplied, which reads as "not sold", never an error. */
+  soldAt: string | null;
   /** A proof photo is on file (its private URL stays on the job page). */
   hasProofPhoto: boolean;
   /** Short-lived signed URL for the install's proof photo, for the
@@ -1487,6 +1499,70 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
     }
   }
 
+  // Signs board derivations (v3.7): is a removal for this sign booked
+  // and still in flight ("pending"), and has the agent marked the
+  // listing sold? Active removals match an install by the same two
+  // signals the completed-removal exclusion uses — the one-tap
+  // link-back, or same property posted after the install.
+  const { data: activeRemovalRows } = await supabase
+    .from("jobs")
+    .select("id, address, city, created_at")
+    .eq("agent_id", userId)
+    .eq("service", "removal")
+    .not("status", "in", "(completed,cancelled)");
+  const activeRemovals = (activeRemovalRows ?? []) as {
+    id: string;
+    address: string;
+    city: string;
+    created_at: string;
+  }[];
+  const activeLinkedPrefixes = new Set<string>();
+  if (activeRemovals.length > 0) {
+    const { data: activeLinkEvents } = await supabase
+      .from("job_events")
+      .select("note")
+      .in(
+        "job_id",
+        activeRemovals.map((r) => r.id),
+      )
+      .eq("status", "requested");
+    for (const e of (activeLinkEvents ?? []) as { note: string | null }[]) {
+      const m = e.note?.match(/Removal requested from job #([0-9a-f]{8})/i);
+      if (m) activeLinkedPrefixes.add(m[1].toLowerCase());
+    }
+  }
+  const removalBookedFor = (inst: SignRow): boolean => {
+    if (activeLinkedPrefixes.has(inst.id.slice(0, 8).toLowerCase())) {
+      return true;
+    }
+    const key = `${normalizePlace(inst.address)}|${normalizePlace(inst.city)}`;
+    return activeRemovals.some(
+      (r) =>
+        `${normalizePlace(r.address)}|${normalizePlace(r.city)}` === key &&
+        r.created_at >= inst.created_at,
+    );
+  };
+
+  // Sold state (jobs.sold_at, migration 20261219000007) — read apart,
+  // like the bundle price, so an unapplied migration reads as "not
+  // sold" for every sign instead of breaking the signs query.
+  const soldAtByJob = new Map<string, string | null>();
+  const { data: soldRows, error: soldError } = await supabase
+    .from("jobs")
+    .select("id, sold_at")
+    .in(
+      "id",
+      stillOut.map((r) => r.id),
+    );
+  if (!soldError) {
+    for (const r of (soldRows ?? []) as {
+      id: string;
+      sold_at: string | null;
+    }[]) {
+      soldAtByJob.set(r.id, r.sold_at);
+    }
+  }
+
   // Signed thumbnail URLs for the proof photos (best effort — the
   // job-photos bucket only exists once migration 20261202000003 has
   // been applied; a failure just means no thumbnail).
@@ -1522,6 +1598,11 @@ export async function getAgentSignsOut(): Promise<SignOut[] | null> {
       installedDate: completedIso
         ? formatJobDate(completedIso.slice(0, 10))
         : formatJobDate(r.scheduled_date),
+      installedAtIso:
+        completedIso ??
+        (r.scheduled_date ? `${r.scheduled_date}T12:00:00Z` : null),
+      removalBooked: removalBookedFor(r),
+      soldAt: soldAtByJob.get(r.id) ?? null,
       hasProofPhoto: Boolean(r.before_photo_url || r.after_photo_url),
       photoUrl: photoUrls.get(r.id) ?? null,
       bundle,

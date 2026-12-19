@@ -36,11 +36,20 @@ import {
  *
  * ?riderOf=<job id> (Signs currently out → Add a rider): the same
  * copy-over with the service flipped to riders.
+ *
+ * ?riderOf=<job id>&rider=sold (the Sold screen → Add the SOLD
+ * rider): the rider copy-over with the Sold rider preselected in
+ * the equipment.
  */
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ removalOf?: string; riderOf?: string; q?: string }>;
+  searchParams: Promise<{
+    removalOf?: string;
+    riderOf?: string;
+    rider?: string;
+    q?: string;
+  }>;
 }) {
   const params0 = await searchParams;
   if (!isSupabaseConfigured()) {
@@ -79,7 +88,7 @@ export default async function OrderPage({
   });
 
   let initial: OrderFlowInitial | undefined;
-  const { removalOf, riderOf } = await searchParams;
+  const { removalOf, riderOf, rider } = await searchParams;
   const sourceId = removalOf ?? riderOf;
   if (sourceId) {
     const source = await getJobDetail(sourceId);
@@ -121,7 +130,19 @@ export default async function OrderPage({
             city: source.city,
             zip: source.zip ?? undefined,
             notes,
-            equipment: equipment.length > 0 ? equipment : ["Sign panel"],
+            equipment:
+              rider === "sold"
+                ? [
+                    ...new Set([
+                      ...(equipment.length > 0
+                        ? equipment
+                        : ["Sign panel"]),
+                      "Sold rider",
+                    ]),
+                  ]
+                : equipment.length > 0
+                  ? equipment
+                  : ["Sign panel"],
             installerId,
             sourceJobId: source.id,
             sourceJobLabel,

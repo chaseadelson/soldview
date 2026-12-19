@@ -62,6 +62,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Mic, Send, Sparkles } from "lucide-react";
 import SignIllustration from "@/components/SignIllustration";
+import OrderDraft, {
+  type SuggestedInstaller,
+} from "@/components/screens/OrderDraft";
 import {
   BUNDLE_REDEMPTION_NOTE,
   bundleCreationNote,
@@ -173,6 +176,11 @@ export default function OrderFlow({
   const [takeBundle, setTakeBundle] = useState(false);
   const [quickText, setQuickText] = useState(initialQuickText ?? "");
   const [quickDraft, setQuickDraft] = useState<QuickOrderDraft | null>(null);
+  /** A complete one-sentence draft (nothing missing) reviews on the
+   *  OrderDraft screen instead of the stepper — that screen IS the
+   *  review for the sentence path; Book runs the same confirmBooking
+   *  below, Edit drops back into this form with the draft loaded. */
+  const [draftReview, setDraftReview] = useState(false);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -303,6 +311,71 @@ export default function OrderFlow({
     );
   }
 
+  function initialsOf(name: string): string {
+    return (
+      name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]!.toUpperCase())
+        .join("") || "?"
+    );
+  }
+
+  /**
+   * The installer a one-sentence draft suggests (step 4's logic,
+   * applied at draft time): the agent's own installers who cover the
+   * town first — history arrives most-booked first — then the best
+   * recommended listing covering it. Null = nobody covers it, and the
+   * draft books to the open board.
+   */
+  function suggestForDraft(
+    draftCity: string,
+  ): { installer: SeedInstaller; subtitle: string; tag?: string } | null {
+    const yours = history.filter((h) =>
+      h.installer.coverageTowns.includes(draftCity),
+    );
+    if (yours.length > 0) {
+      const top = yours[0];
+      return {
+        installer: top.installer,
+        subtitle: `Your regular · ${top.bookings} job${top.bookings === 1 ? "" : "s"} together`,
+        tag: top.installer.availableThisWeek
+          ? "Available this week"
+          : undefined,
+      };
+    }
+    const recommended = [...installers]
+      .filter((i) => i.coverageTowns.includes(draftCity))
+      .sort((a, b) => b.rating - a.rating || b.jobsCompleted - a.jobsCompleted);
+    const top = recommended[0];
+    if (!top) return null;
+    return {
+      installer: top,
+      subtitle: [
+        `Covers ${draftCity}`,
+        top.jobsCompleted > 0
+          ? `${top.jobsCompleted} job${top.jobsCompleted === 1 ? "" : "s"} done`
+          : "New on Soldview",
+      ].join(" · "),
+      tag: top.availableThisWeek ? "Available this week" : undefined,
+    };
+  }
+
+  /** The OrderDraft screen's installer row for the current pick. */
+  function draftInstallerDisplay(): SuggestedInstaller | undefined {
+    if (!installer) return undefined;
+    const hist = history.find((h) => h.installer.id === installer.id);
+    return {
+      name: installer.businessName,
+      initials: initialsOf(installer.businessName),
+      subtitle: hist
+        ? `Your regular · ${hist.bookings} job${hist.bookings === 1 ? "" : "s"} together`
+        : whyFitLine(installer),
+      tag: installer.availableThisWeek ? "Available this week" : undefined,
+    };
+  }
+
   function toggleEquipment(item: string) {
     setEquipment((prev) =>
       prev.includes(item) ? prev.filter((e) => e !== item) : [...prev, item],
@@ -327,9 +400,24 @@ export default function OrderFlow({
     if (draft.zip) setZip(draft.zip);
     if (draft.equipment.length > 0) setEquipment(draft.equipment);
     if (draft.placementNotes) setNotes(draft.placementNotes);
-    if (draft.missing.includes("address")) setStep(1);
-    else if (draft.missing.includes("service")) setStep(0);
-    else setStep(4);
+    if (draft.missing.length === 0) {
+      // Complete draft → the OrderDraft screen is the review. Suggest
+      // an installer now (same logic as step 4) so Book books the
+      // job the screen shows; Edit lets the agent change any of it.
+      const suggestion = suggestForDraft(draft.city ?? city);
+      setInstallerId(suggestion ? suggestion.installer.id : "open");
+      setDraftReview(true);
+      setStep(4);
+    } else if (draft.missing.includes("address")) {
+      setDraftReview(false);
+      setStep(1);
+    } else if (draft.missing.includes("service")) {
+      setDraftReview(false);
+      setStep(0);
+    } else {
+      setDraftReview(false);
+      setStep(4);
+    }
   }
 
   function toggleDictation() {
@@ -362,16 +450,21 @@ export default function OrderFlow({
 
   async function confirmBooking() {
     if (!live) {
+      setDraftReview(false);
       setSubmitted(true);
       return;
     }
     setSubmitError(null);
     if (!address.trim()) {
+      setDraftReview(false);
+      setStep(4);
       setSubmitError("Add the property address (step 2) before booking.");
       return;
     }
     const supabase = getBrowserClient();
     if (!supabase) {
+      setDraftReview(false);
+      setStep(4);
       setSubmitError("Accounts aren't connected right now — try again shortly.");
       return;
     }
@@ -447,8 +540,12 @@ export default function OrderFlow({
       }
 
       setCreatedJobId(job.id as string);
+      setDraftReview(false);
       setSubmitted(true);
     } catch (err) {
+      // Back to the form's review step, where the error banner lives.
+      setDraftReview(false);
+      setStep(4);
       setSubmitError(
         err instanceof Error ? err.message : "Booking failed — try again.",
       );
@@ -478,6 +575,54 @@ export default function OrderFlow({
     { id: "removal", label: "Removal" },
     { id: "riders", label: "Rider" },
   ];
+
+  // ── One-sentence draft review (the OrderDraft screen) ──────────
+  // A complete sentence draft reviews here instead of in the stepper:
+  // the sentence, the parsed fields, the suggested installer, the
+  // real price. Book runs confirmBooking — the only submit path in
+  // the app; Edit drops back into the form with the draft loaded.
+  if (draftReview && quickDraft && !submitted) {
+    const draftFields = [
+      { label: "Service", value: serviceLabel },
+      { label: "Property", value: `${address}, ${city}` },
+      {
+        label: "Date",
+        value: quickDraft.scheduledDateLabel ?? "First available",
+      },
+      ...(notes.trim()
+        ? [{ label: "Placement", value: notes.trim() }]
+        : []),
+      ...(equipment.length > 0
+        ? [{ label: "Equipment", value: equipment.join(" + ") }]
+        : []),
+    ];
+    return (
+      <OrderDraft
+        sentence={quickText}
+        fields={draftFields}
+        installer={draftInstallerDisplay()}
+        price={
+          priceCents != null ? formatCents(priceCents) : "Quoted on acceptance"
+        }
+        priceNote={
+          bundleCovered
+            ? "$0 — covered by the install bundle"
+            : service === "installation" && bundlePriceCents != null
+              ? `No per-job fee · or the ${formatCents(bundlePriceCents)} bundle incl. removal — Edit to choose`
+              : "No per-job fee"
+        }
+        backHref="/agent"
+        onEdit={() => {
+          setDraftReview(false);
+          setStep(4);
+        }}
+        onBook={() => {
+          void confirmBooking();
+        }}
+        booking={busy}
+      />
+    );
+  }
 
   return (
     <div>

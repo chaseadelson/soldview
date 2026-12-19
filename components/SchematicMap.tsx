@@ -25,6 +25,9 @@ export interface ProjectedPin {
   label?: string;
   selected?: boolean;
   onClick?: () => void;
+  /** Pin fill override (the Signs board's status colors); defaults
+   *  to the forest sign pin, lighter when selected. */
+  color?: string;
 }
 
 /* Deterministic block pattern (fixed seed — server and client render
@@ -154,7 +157,7 @@ export default function SchematicMap({
           >
             <path
               d="M20 47C18.6 40.5 4 30.6 4 19.5 4 10.4 11.2 3 20 3s16 7.4 16 16.5C36 30.6 21.4 40.5 20 47Z"
-              fill={pin.selected ? "#5B7F5E" : "#1D4634"}
+              fill={pin.color ?? (pin.selected ? "#5B7F5E" : "#1D4634")}
               stroke="#FFFFFF"
               strokeWidth="2.5"
             />
