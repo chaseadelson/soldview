@@ -31,14 +31,9 @@ export default async function Header() {
           {/* No Marketplace link (v2.9): the browsable directory is
               retired — installer suggestions live inside the order
               flow, so there is no directory for any role to visit. */}
-          {/* Booking is an agent action (Chase's rule, 2026-12-06):
-              installers and admins never see a Book CTA — not hidden,
-              not disabled, absent. Signed-out visitors keep it. */}
-          {(!user || role === "agent") && (
-            <Link href="/order" className="hover:text-accent-dark">
-              Book a job
-            </Link>
-          )}
+          {/* No booking link in the header at all (Chase, 2026-12-18:
+              "get rid of book a job at the very top") — booking lives
+              in the hero CTA and the agent surfaces, not up here. */}
           {user ? (
             <>
               {role && (
