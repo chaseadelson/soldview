@@ -1,45 +1,37 @@
 import { platformConfig } from "@/lib/config";
 
 /**
- * The Soldview brand lockup (v3.0): the sign-post mark from the
- * owner's mockups — a post with a top bar and a panel hanging from
- * it — drawn as inline SVG in deep forest green, next to the serif
- * (Fraunces) wordmark. `light` renders the mark in cream for dark
- * green surfaces. The little roof glyph cut into the panel echoes
- * the FOR SALE panels in the mocks.
+ * The Soldview brand lockup: the app-icon mark — a deep forest
+ * green tile with the cream sign (post, top bar, hangers, panel),
+ * the same artwork as components/auth/AppIcon and the shipped
+ * favicon / PWA / store icons — next to the serif (Fraunces)
+ * wordmark. It supersedes the v3.0 line-drawn sign-post mark
+ * (Chase, 2026-12-19: "update icon thats everywhere else as well").
+ *
+ * The tile is self-contained (its own green field), so the mark
+ * renders identically on light and dark surfaces and `light`
+ * now only switches the wordmark color.
  */
 export function LogoMark({
   className = "h-8 w-8",
-  light = false,
 }: {
   className?: string;
+  /** Kept for call-site compatibility; the tile needs no variant. */
   light?: boolean;
 }) {
-  const main = light ? "#FAF7F0" : "#1D4634";
-  const glyph = light ? "#1D4634" : "#FAF7F0";
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox="0 0 120 120"
       className={className}
       role="img"
-      aria-label="Soldview sign-post mark"
+      aria-label="Soldview app icon"
     >
-      {/* post */}
-      <rect x="7" y="5" width="4.6" height="38" rx="2.3" fill={main} />
-      {/* top bar */}
-      <rect x="7" y="5" width="35" height="4.6" rx="2.3" fill={main} />
-      {/* hangers */}
-      <rect x="21" y="9.6" width="1.8" height="4.4" fill={main} />
-      <rect x="33" y="9.6" width="1.8" height="4.4" fill={main} />
-      {/* hanging panel */}
-      <rect x="16" y="14" width="24" height="17" rx="2.5" fill={main} />
-      {/* roof glyph cut into the panel */}
-      <path
-        d="M28 18.6 33.4 23.4h-3.1L28 21.3l-2.3 2.1h-3.1L28 18.6Z"
-        fill={glyph}
-      />
-      {/* ground tick */}
-      <rect x="3.5" y="41.5" width="11.6" height="2.6" rx="1.3" fill={main} opacity="0.75" />
+      <rect width="120" height="120" rx="27" fill="#1D4634" />
+      <rect x="27" y="22" width="11" height="78" rx="5.5" fill="#FAF7F0" />
+      <rect x="27" y="22" width="67" height="11" rx="5.5" fill="#FAF7F0" />
+      <rect x="52" y="33" width="6" height="9" fill="#FAF7F0" />
+      <rect x="80" y="33" width="6" height="9" fill="#FAF7F0" />
+      <rect x="44" y="42" width="48" height="34" rx="7" fill="#FAF7F0" />
     </svg>
   );
 }

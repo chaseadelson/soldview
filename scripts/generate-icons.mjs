@@ -1,6 +1,7 @@
-// Icon generation: draws the Soldview sign-post mark (deep-green
-// field, cream post, cream hanging panel with a green roof glyph —
-// the v3.0 brand lockup from components/Logo) as an inline SVG and
+// Icon generation: draws the Soldview app icon (deep forest green
+// tile, cream sign — post, top bar, hangers, plain panel; the artwork
+// from assets/app-icon/soldview-icon.svg, also inlined in
+// components/auth/AppIcon and components/Logo) as an inline SVG and
 // rasterises it with sharp (bundled with Next).
 // Runs as part of `npm run build` (the PNGs are git-ignored build outputs —
 // the GitHub snapshot push is UTF-8 only, so binaries can't be committed).
@@ -17,38 +18,48 @@ try {
 }
 
 const FOREST = "#1D4634";
-const FOREST_DEEP = "#17402E";
 const CREAM = "#FAF7F0";
 
-function svg(pad = 0) {
-  const inner = 512 - pad * 2;
-  const s = inner / 512;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="${FOREST}"/>
-  <g transform="translate(${pad} ${pad}) scale(${s})">
-    <rect x="148" y="96" width="26" height="330" rx="10" fill="${CREAM}"/>
-    <rect x="148" y="96" width="252" height="26" rx="10" fill="${CREAM}"/>
-    <rect x="238" y="122" width="9" height="26" fill="${CREAM}"/>
-    <rect x="341" y="122" width="9" height="26" fill="${CREAM}"/>
-    <rect x="196" y="148" width="196" height="150" rx="12" fill="${CREAM}"/>
-    <polygon points="294,182 340,222 322,222 294,197 266,222 248,222" fill="${FOREST_DEEP}"/>
-    <rect x="126" y="418" width="70" height="14" rx="7" fill="${CREAM}" opacity="0.85"/>
-  </g>
+// The cream sign, in the master artwork's 120×120 space.
+const SIGN = `
+    <rect x="27" y="22" width="11" height="78" rx="5.5" fill="${CREAM}"/>
+    <rect x="27" y="22" width="67" height="11" rx="5.5" fill="${CREAM}"/>
+    <rect x="52" y="33" width="6" height="9" fill="${CREAM}"/>
+    <rect x="80" y="33" width="6" height="9" fill="${CREAM}"/>
+    <rect x="44" y="42" width="48" height="34" rx="7" fill="${CREAM}"/>`;
+
+// "tile": the rounded app-icon tile on transparency (the shipped
+// icon-192/512). "full": green field edge to edge, for the Apple
+// touch icon, which must be fully opaque. "maskable": green field
+// with the sign shrunk into the safe zone (viewBox expanded by
+// 17.6 units a side, matching the shipped icon-512-maskable).
+function svg(variant) {
+  if (variant === "tile") {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="27" fill="${FOREST}"/>${SIGN}
+</svg>`;
+  }
+  if (variant === "maskable") {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-17.6 -17.6 155.2 155.2">
+  <rect x="-17.6" y="-17.6" width="155.2" height="155.2" fill="${FOREST}"/>${SIGN}
+</svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+  <rect width="120" height="120" fill="${FOREST}"/>${SIGN}
 </svg>`;
 }
 
 mkdirSync("public/icons", { recursive: true });
 const jobs = [
-  { file: "public/icons/icon-192.png", size: 192, pad: 0 },
-  { file: "public/icons/icon-512.png", size: 512, pad: 0 },
-  // Maskable: keep the mark inside the ~80% safe zone.
-  { file: "public/icons/icon-maskable-512.png", size: 512, pad: 52 },
+  { file: "public/icons/icon-192.png", size: 192, variant: "tile" },
+  { file: "public/icons/icon-512.png", size: 512, variant: "tile" },
+  { file: "public/icons/icon-maskable-512.png", size: 512, variant: "maskable" },
   // Apple touch icons must be fully opaque — the green field covers it.
-  { file: "public/icons/apple-touch-icon.png", size: 180, pad: 0 },
+  { file: "public/icons/apple-touch-icon.png", size: 180, variant: "full" },
 ];
 for (const j of jobs) {
   try {
-    await sharp(Buffer.from(svg(j.pad)))
+    await sharp(Buffer.from(svg(j.variant)))
       .resize(j.size, j.size)
       .png()
       .toFile(j.file);

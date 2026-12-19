@@ -1,0 +1,99 @@
+/* Log in / sign up screens. Colors: green #1D4634, cream #FAF7F0, rust #C2562F. */
+.page {
+  --green: #1d4634;
+  --cream: #faf7f0;
+  --rust: #c2562f;
+  --muted: #6e7b73;
+  --display: var(--font-display, "Fraunces", Georgia, serif);
+  --body: var(--font-body, "Inter", system-ui, sans-serif);
+
+  min-height: 100dvh;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0 28px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--cream);
+  color: var(--green);
+  font-family: var(--body);
+}
+
+.main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: 40px 0; }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.wordmark { margin: 0; font-family: var(--display); font-size: 34px; font-weight: 600; letter-spacing: -0.01em; }
+.heading { margin: 0; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; }
+.heading em { color: var(--rust); }
+
+.form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.input {
+  width: 100%; height: 52px; box-sizing: border-box; padding: 0 16px;
+  border-radius: 14px; border: 1px solid rgba(29, 70, 52, 0.18); background: #fff;
+  font: 16px var(--body); color: var(--green);
+}
+.input::placeholder { color: #7a877f; }
+.input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(29, 70, 52, 0.12); }
+
+.primary {
+  height: 52px; margin-top: 6px; border-radius: 999px; border: 0; cursor: pointer;
+  background: var(--green); color: var(--cream); font: 600 16px var(--body);
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+.primary:hover { background: #153526; }
+.primary:disabled { opacity: 0.6; cursor: default; }
+
+.textLink { align-self: center; padding: 12px; font-size: 14px; font-weight: 500; color: var(--green); }
+.error {
+  margin: 0; padding: 10px 14px; border-radius: 12px; background: #fbe7dc;
+  color: #8f3a18; font-size: 14px; line-height: 1.4;
+}
+.fine { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+.footer {
+  padding: 20px 0 32px; border-top: 1px solid rgba(29, 70, 52, 0.12);
+  display: flex; flex-direction: column; gap: 12px; text-align: center; font-size: 14px;
+}
+.outline {
+  height: 52px; border-radius: 999px; border: 1.5px solid var(--green);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; color: var(--green); text-decoration: none;
+}
+.outline:hover { background: rgba(29, 70, 52, 0.05); }
+.tagline { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* Agent / Installer switch */
+.roles {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  padding: 4px; border-radius: 999px; background: #efe9dd; border: 0; margin: 0;
+}
+.role {
+  height: 44px; border-radius: 999px; border: 0; cursor: pointer;
+  background: transparent; color: #5c6b62; font: 500 15px var(--body);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.roleOn { background: #fff; color: var(--green); font-weight: 600; box-shadow: 0 2px 6px rgba(20, 40, 30, 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .primary, .role { transition: none; }
+}
+
+/* Welcome screen */
+.welcomeTitle {
+  margin: 0; font-family: var(--display); font-weight: 400;
+  font-size: 44px; line-height: 1; letter-spacing: -0.03em;
+}
+.welcomeTitle em { color: var(--rust); }
+.welcomeSub { margin: 16px auto 0; max-width: 280px; font-size: 15px; line-height: 1.5; color: #5c6b62; }
+.welcomeActions { display: flex; flex-direction: column; gap: 12px; padding: 0 0 36px; }
+.primaryLink {
+  height: 54px; border-radius: 999px; background: var(--green); color: var(--cream);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; text-decoration: none;
+}
+.primaryLink:hover { background: #153526; }
+
+/* Content fades up as the splash finishes (timed to SplashIntro's defaults). */
+@keyframes svUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.fadeUp { animation: svUp 0.6s 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .fadeUp { animation: none; } }
