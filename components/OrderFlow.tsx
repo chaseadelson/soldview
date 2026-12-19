@@ -139,6 +139,16 @@ function speechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Tappable answers to the draft review's placement question. The
+ *  parser's canonical labels (lib/quickOrder.ts) match these, so a
+ *  placement found in the sentence arrives preselected. */
+const PLACEMENT_OPTIONS = [
+  "Mulch bed",
+  "Front yard",
+  "Near the curb",
+  "By the driveway",
+];
+
 export default function OrderFlow({
   installers,
   live,
@@ -181,6 +191,11 @@ export default function OrderFlow({
    *  review for the sentence path; Book runs the same confirmBooking
    *  below, Edit drops back into this form with the draft loaded. */
   const [draftReview, setDraftReview] = useState(false);
+  /** The draft review's placement question: true while "Other" is the
+   *  picked answer (its free text lives in `notes`, like any
+   *  placement). Tracked separately so the input stays open even
+   *  while its text is still empty. */
+  const [placementOtherOpen, setPlacementOtherOpen] = useState(false);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -399,7 +414,12 @@ export default function OrderFlow({
     if (draft.city) setCity(draft.city);
     if (draft.zip) setZip(draft.zip);
     if (draft.equipment.length > 0) setEquipment(draft.equipment);
-    if (draft.placementNotes) setNotes(draft.placementNotes);
+    // Placement is the draft review's own question, answered through
+    // the notes field: seed it with exactly what this sentence named
+    // ("" when it named nothing), so a re-draft never inherits a
+    // previous sentence's answer.
+    setNotes(draft.placementNotes);
+    setPlacementOtherOpen(false);
     if (draft.missing.length === 0) {
       // Complete draft → the OrderDraft screen is the review. Suggest
       // an installer now (same logic as step 4) so Book books the
@@ -582,6 +602,17 @@ export default function OrderFlow({
   // real price. Book runs confirmBooking — the only submit path in
   // the app; Edit drops back into the form with the draft loaded.
   if (draftReview && quickDraft && !submitted) {
+    // Placement is asked, not shown: the answer rides in `notes`
+    // (the same field placement has always used — it composes into
+    // the job's notes at booking). A canonical label preselects its
+    // chip; any other text is an "Other" answer; empty is unanswered
+    // and never blocks booking.
+    const notesValue = notes.trim();
+    const placementSelected = PLACEMENT_OPTIONS.includes(notesValue)
+      ? notesValue
+      : notesValue !== "" || placementOtherOpen
+        ? "Other"
+        : "";
     const draftFields = [
       { label: "Service", value: serviceLabel },
       { label: "Property", value: `${address}, ${city}` },
@@ -589,9 +620,6 @@ export default function OrderFlow({
         label: "Date",
         value: quickDraft.scheduledDateLabel ?? "First available",
       },
-      ...(notes.trim()
-        ? [{ label: "Placement", value: notes.trim() }]
-        : []),
       ...(equipment.length > 0
         ? [{ label: "Equipment", value: equipment.join(" + ") }]
         : []),
@@ -600,6 +628,23 @@ export default function OrderFlow({
       <OrderDraft
         sentence={quickText}
         fields={draftFields}
+        placement={{
+          options: PLACEMENT_OPTIONS,
+          selected: placementSelected,
+          otherText: placementSelected === "Other" ? notes : "",
+          onSelect: (option: string) => {
+            if (option === "Other") {
+              setPlacementOtherOpen(true);
+              // Coming from a chip, start the free text empty; an
+              // existing non-chip answer is already the Other text.
+              if (PLACEMENT_OPTIONS.includes(notesValue)) setNotes("");
+            } else {
+              setPlacementOtherOpen(false);
+              setNotes(option);
+            }
+          },
+          onOtherTextChange: (text: string) => setNotes(text),
+        }}
         installer={draftInstallerDisplay()}
         price={
           priceCents != null ? formatCents(priceCents) : "Quoted on acceptance"

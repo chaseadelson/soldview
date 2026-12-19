@@ -6,6 +6,17 @@ import s from "./sv.module.css";
 import { ArrowIcon, BackIcon, SparkIcon } from "./icons";
 
 export type DraftField = { label: string; value: string };
+/** The placement question under the drafted fields: tappable answers
+ *  instead of a read-only row. `selected` is one of `options`,
+ *  "Other" (free text in `otherText`), or "" when unanswered —
+ *  unanswered is fine, booking doesn't block on it. */
+export type PlacementQuestion = {
+  options: string[];
+  selected: string;
+  otherText: string;
+  onSelect: (option: string) => void;
+  onOtherTextChange: (text: string) => void;
+};
 export type SuggestedInstaller = {
   name: string;
   initials: string;
@@ -15,7 +26,10 @@ export type SuggestedInstaller = {
 
 type Props = {
   sentence: string;
-  fields: DraftField[]; // Service, Property, Date, Placement, Equipment...
+  fields: DraftField[]; // Service, Property, Date, Equipment...
+  /** Placement asked as a question, not a field row. When the
+   *  sentence named a placement it arrives preselected here. */
+  placement?: PlacementQuestion;
   installer?: SuggestedInstaller;
   price: string; // "$75"
   priceNote?: string; // "No per-job fee"
@@ -30,7 +44,7 @@ type Props = {
 };
 
 export default function OrderDraft({
-  sentence, fields, installer, price, priceNote, backHref = "/agent", editHref, onEdit, onBook, booking,
+  sentence, fields, placement, installer, price, priceNote, backHref = "/agent", editHref, onEdit, onBook, booking,
 }: Props) {
   return (
     <div className={s.screen}>
@@ -53,6 +67,41 @@ export default function OrderDraft({
             </div>
           ))}
         </div>
+
+        {placement && (
+          <div className={`${s.placementCard} ${s.in2}`}>
+            <p className={s.placementQ}>
+              <span className={s.fieldLabel}>Placement</span>
+              Where should the sign go?
+            </p>
+            <div className={s.chipRow}>
+              {[...placement.options, "Other"].map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={
+                    placement.selected === option
+                      ? `${s.chip} ${s.chipActive}`
+                      : s.chip
+                  }
+                  onClick={() => placement.onSelect(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            {placement.selected === "Other" && (
+              <input
+                type="text"
+                value={placement.otherText}
+                onChange={(e) => placement.onOtherTextChange(e.target.value)}
+                placeholder="Where should it go?"
+                aria-label="Placement — other"
+                className={s.placementInput}
+              />
+            )}
+          </div>
+        )}
 
         {installer && (
           <div className={`${s.installerPick} ${s.personRow} ${s.in3}`}>

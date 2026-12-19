@@ -87,6 +87,21 @@
 .fieldLabel { color: var(--muted); }
 .fieldValue { font-weight: 600; text-align: right; }
 .installerPick { composes: card; border: 1.5px solid var(--green); }
+.placementCard { composes: card; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.placementQ { margin: 0; font-size: 15px; font-weight: 600; display: flex; flex-direction: column; gap: 2px; }
+.chipRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  padding: 9px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(29, 70, 52, 0.25); background: #fff;
+  color: var(--green); font: 600 13px var(--body);
+}
+.chipActive { background: var(--green); border-color: var(--green); color: var(--cream); }
+.placementInput {
+  width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 12px;
+  border: 1px solid rgba(29, 70, 52, 0.25); background: #fff;
+  color: var(--green); font: 14px var(--body); outline: none;
+}
+.placementInput:focus { border-color: var(--green); }
 .footer {
   position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px;
   padding: 16px 20px 28px; background: var(--cream); border-top: 1px solid rgba(29, 70, 52, 0.1);

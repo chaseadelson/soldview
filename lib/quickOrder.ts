@@ -7,7 +7,7 @@
  *   "Install my brokerage sign Friday. The HOA only allows posts
  *    inside the front mulch bed."
  *     → installation · next Friday · Sign panel + Vinyl post ·
- *       notes "The HOA only allows posts inside the front mulch bed."
+ *       placement "Mulch bed"
  *
  * No external AI calls and no API keys — the same input always yields
  * the same draft, which is the point: the agent can trust what the
@@ -45,7 +45,10 @@ export interface QuickOrderDraft {
   equipment: OrderEquipment[];
   /** The sign/panel mention as written, e.g. "my brokerage sign". */
   signMention: string | null;
-  /** Leftover placement / access instructions, verbatim. */
+  /** Where the sign goes — ONLY when the sentence names a placement,
+   *  as a canonical label ("Mulch bed", "Front yard", …). Empty when
+   *  it doesn't: never leftover sentence fragments. The draft review
+   *  asks placement as its own question instead. */
   placementNotes: string;
   /** Essentials the form still has to ask for — never guessed. */
   missing: ("address" | "service")[];
@@ -266,24 +269,30 @@ function parseEquipment(
   };
 }
 
-// ── Placement notes (whatever is left over) ─────────────────────────────────
+// ── Placement (only when the sentence actually names one) ───────────────────
 
-const LEADING_COMMAND =
-  /^(please\s+)?(install\w*|remov\w*|relocat\w*|move|repair|fix|set up|put up|take ?down|pick ?up|collect)\s+/i;
+/**
+ * Placement is set ONLY from a recognizable placement phrase — never
+ * from whatever words happen to be left over once the other fields
+ * are extracted. "123 Palm Ave, only post, I'll bring my own sign"
+ * names no placement, so placement comes back empty and the draft
+ * review asks it as a question. Labels are canonical: the review's
+ * tappable options use the same strings, so a placement found in the
+ * sentence arrives preselected.
+ */
+const PLACEMENT_PATTERNS: { re: RegExp; label: string }[] = [
+  { re: /\bmulch bed\b/i, label: "Mulch bed" },
+  { re: /\bfront yard\b/i, label: "Front yard" },
+  { re: /\bcurb(?:side)?\b/i, label: "Near the curb" },
+  { re: /\bdriveway\b/i, label: "By the driveway" },
+  { re: /\bcorner of the lot\b/i, label: "Corner of the lot" },
+];
 
-function parseNotes(text: string, removals: Span[]): string {
-  const spans = [...removals].sort((a, b) => b.start - a.start);
-  let residual = text;
-  for (const s of spans) {
-    residual = residual.slice(0, s.start) + " " + residual.slice(s.end);
+function parsePlacement(text: string): string {
+  for (const { re, label } of PLACEMENT_PATTERNS) {
+    if (re.test(text)) return label;
   }
-  const sentences = residual
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.replace(/\s+/g, " ").trim())
-    .map((s) => s.replace(LEADING_COMMAND, "").trim())
-    .map((s) => s.replace(/^[\s.,;:—-]+|[\s,;:—-]+$/g, "").trim())
-    .filter((s) => s.length > 2 && /[a-z0-9]/i.test(s));
-  return sentences.join(" ");
+  return "";
 }
 
 // ── The parser ──────────────────────────────────────────────────────────────
@@ -301,12 +310,6 @@ export function parseQuickOrder(text: string, now = new Date()): QuickOrderDraft
   const zipHit = findSpan(input, /\b(\d{5})(?:-\d{4})?\b/);
   const city = parseCity(input);
   const { equipment, signMention } = parseEquipment(input, service);
-
-  const removals: Span[] = [];
-  if (date) removals.push(date.span);
-  if (addressHit) removals.push(addressHit);
-  if (zipHit) removals.push(zipHit);
-  if (signMention) removals.push(signMention);
 
   const missing: QuickOrderDraft["missing"] = [];
   if (!addressHit) missing.push("address");
@@ -327,7 +330,7 @@ export function parseQuickOrder(text: string, now = new Date()): QuickOrderDraft
     zip: zipHit ? zipHit.match.slice(0, 5) : null,
     equipment,
     signMention: signMention ? signMention.match : null,
-    placementNotes: parseNotes(input, removals),
+    placementNotes: parsePlacement(input),
     missing,
   };
 }
