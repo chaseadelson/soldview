@@ -161,27 +161,6 @@
 .forSale { font-size: clamp(22px, 3.2vw, 40px); color: var(--sv-green); }
 .sold { font-size: clamp(28px, 4vw, 52px); font-style: italic; color: var(--sv-cream); }
 
-.badge {
-  position: absolute;
-  right: -3%;
-  top: 4%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(20, 40, 30, 0.16);
-}
-.check {
-  width: 36px; height: 36px; border-radius: 50%;
-  background: #e4efe7;
-  display: flex; align-items: center; justify-content: center;
-}
-.badgeText { display: flex; flex-direction: column; gap: 2px; }
-.badgeText strong { font-size: 14px; font-weight: 600; }
-.badgeText span { font-size: 12px; color: #5c6b62; }
-
 /* ---------- steps ---------- */
 .steps {
   position: relative;
@@ -215,7 +194,6 @@
 @media (max-width: 640px) {
   .hero { padding: 0 20px; }
   .inner { padding: 40px 0; }
-  .badge { right: 0; top: -4%; }
   .step { padding-left: 0; }
   .step + .step { border-left: 0; border-top: 1px solid rgba(29, 70, 52, 0.2); }
 }

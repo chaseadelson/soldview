@@ -99,20 +99,6 @@ export default function Hero() {
                 </div>
               </div>
             </div>
-
-            {/* proof badge */}
-            <div className={styles.badge}>
-              <div className={styles.check}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D4634"
-                  strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </div>
-              <div className={styles.badgeText}>
-                <strong>Installed · photo verified</strong>
-                <span>Winter Garden · 9:42 AM</span>
-              </div>
-            </div>
           </div>
         </div>
       </div>
