@@ -23,6 +23,15 @@
   --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
+/* Landing hero (components/Hero.module.css) reads the generic
+   --font-display / --font-body names; point them at the next/font
+   variables loaded in app/layout.tsx. --font-display keeps the same
+   fallback stack as the @theme token above. */
+:root {
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-body: var(--font-inter);
+}
+
 html {
   background: var(--color-cream);
 }

@@ -1,14 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Camera,
-  Search,
-  Star,
-  UserPlus,
-} from "lucide-react";
-import { formatCents, platformConfig } from "@/lib/config";
+import { Star } from "lucide-react";
+import Hero from "@/components/Hero";
+import { formatCents } from "@/lib/config";
 import { getCurrentRole, roleHome } from "@/lib/auth";
 import { applyFoundingDiscount, getPricing, type Pricing } from "@/lib/data";
 import { createServerClient } from "@/lib/supabase/server";
@@ -74,78 +68,11 @@ export default async function LandingPage() {
   const signedIn = user != null;
   return (
     <div>
-      {/* Hero */}
-      <section className="overflow-hidden bg-forest-deep text-white">
-        {/* Masthead watermark — the serif wordmark, kept quiet so the
-            headline still leads. */}
-        <p
-          aria-hidden
-          className="select-none whitespace-nowrap px-2 pt-8 text-center font-display text-[clamp(4.5rem,15vw,10.5rem)] font-semibold leading-[0.82] tracking-[-0.02em] text-white/10"
-        >
-          {platformConfig.brand.name}
-        </p>
-        <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:pb-24">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sage-mid">
-            Your real estate signage network
-          </p>
-          <h1 className="mt-4 max-w-2xl font-display text-4xl font-semibold leading-tight sm:text-5xl">
-            We Post. <span className="text-sage-mid">You Sell.</span>
-          </h1>
-          <p className="mt-4 max-w-xl text-lg text-white/80">
-            Soldview is the marketplace for real-estate sign work. Agents book
-            in minutes — Soldview suggests the right local installer for the
-            address — and get photo proof when the job is done. Installers get
-            found — and get booked.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              href="/order"
-              className="inline-flex items-center gap-2 rounded-2xl bg-cream px-5 py-3 font-semibold text-forest-deep hover:bg-sand"
-            >
-              Book an installation <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/30 px-5 py-3 font-semibold hover:bg-white/10"
-            >
-              <UserPlus className="h-4 w-4" /> Join as an installer
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="font-display text-[1.65rem] font-semibold">How it works</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {[
-            {
-              icon: Search,
-              title: "Get matched",
-              text: "We suggest installers for your address — your regulars first, then the best fit nearby, with reviews and job photos.",
-            },
-            {
-              icon: BadgeCheck,
-              title: "Book in five steps",
-              text: "Service, property, equipment, installer, done. Your installer accepts and you watch the status move in real time.",
-            },
-            {
-              icon: Camera,
-              title: "Photo proof, every time",
-              text: "Every job closes with timestamped before-and-after photos and a digital proof-of-service receipt. No chasing, no guessing.",
-            },
-          ].map((s) => (
-            <div
-              key={s.title}
-              className="rounded-[20px] bg-card p-5 shadow-sm ring-1 ring-line"
-            >
-              <s.icon className="h-6 w-6 text-accent" aria-hidden />
-              <h3 className="mt-3 font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-forest/70">{s.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Hero — components/Hero.tsx (added 2026-12-18 at Chase's
+          request). Its built-in 3-step row (Get matched / Watch it
+          move / Photo proof) replaces the old "How it works" cards,
+          which were removed so the steps appear exactly once. */}
+      <Hero />
 
       {/* Pricing — values come from the settings table when readable,
           else lib/config.ts (which mirrors it). PROTOTYPE PRICING, not
