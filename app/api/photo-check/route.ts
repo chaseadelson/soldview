@@ -50,7 +50,7 @@ const GENERIC_PROMPT = {
 };
 
 export async function POST(request: Request) {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json({ configured: false });
   }
@@ -96,12 +96,25 @@ export async function POST(request: Request) {
   // parties to write the photo_ai_* columns.
   const writer: SupabaseClient = createServiceRoleClient() ?? session;
 
-  const { data: signed, error: signError } = await writer.storage
+  let { data: signed, error: signError } = await writer.storage
     .from("job-photos")
     .createSignedUrl(path, 600);
+  if ((signError || !signed?.signedUrl) && writer !== session) {
+    // A misconfigured service-role key must not block a check the
+    // signed-in party could run under their own storage policies.
+    console.error("photo-check: service-role sign failed, retrying as user", {
+      message: signError?.message,
+    });
+    ({ data: signed, error: signError } = await session.storage
+      .from("job-photos")
+      .createSignedUrl(path, 600));
+  }
   if (signError || !signed?.signedUrl) {
+    console.error("photo-check: could not sign photo URL", {
+      message: signError?.message,
+    });
     return NextResponse.json(
-      { configured: true, error: "could not read the photo" },
+      { configured: true, stage: "photo_read", error: "could not read the photo" },
       { status: 502 },
     );
   }
@@ -147,9 +160,12 @@ export async function POST(request: Request) {
       verdict = parsed.verdict as Verdict;
     }
     note = typeof parsed.note === "string" ? parsed.note.slice(0, 300) : "";
-  } catch {
+  } catch (err) {
+    console.error("photo-check: OpenAI call failed", {
+      message: err instanceof Error ? err.message : "unknown error",
+    });
     return NextResponse.json(
-      { configured: true, error: "AI check failed to run" },
+      { configured: true, stage: "openai", error: "AI check failed to run" },
       { status: 502 },
     );
   }
