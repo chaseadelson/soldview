@@ -30,3 +30,6 @@ next-env.d.ts
 # generated PWA icons (built by scripts/generate-icons.mjs during build;
 # binaries can't go through the UTF-8 snapshot push)
 /public/icons/*.png
+/public/favicon.ico
+/public/apple-touch-icon.png
+/public/apple-icon.png

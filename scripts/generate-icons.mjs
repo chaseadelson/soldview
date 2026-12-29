@@ -7,7 +7,7 @@
 // the GitHub snapshot push is UTF-8 only, so binaries can't be committed).
 // Failure is non-fatal: without sharp the build continues and the manifest
 // icons simply 404 until a build with sharp available regenerates them.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 let sharp;
 try {
@@ -56,6 +56,13 @@ const jobs = [
   { file: "public/icons/icon-maskable-512.png", size: 512, variant: "maskable" },
   // Apple touch icons must be fully opaque — the green field covers it.
   { file: "public/icons/apple-touch-icon.png", size: 180, variant: "full" },
+  // Root copies for the conventional URLs browsers/iOS request directly
+  // (/apple-touch-icon.png, /apple-icon.png). The binary app/favicon.ico
+  // and app/apple-icon.png from the icon zip can't cross the UTF-8-only
+  // snapshot push, so these generated files are how those routes serve
+  // the new artwork live.
+  { file: "public/apple-touch-icon.png", size: 180, variant: "full" },
+  { file: "public/apple-icon.png", size: 180, variant: "full" },
 ];
 for (const j of jobs) {
   try {
@@ -67,4 +74,39 @@ for (const j of jobs) {
   } catch (err) {
     console.warn("generate-icons: failed for", j.file, "-", err.message);
   }
+}
+
+// /favicon.ico, generated the same way: an ICO container wrapping PNGs
+// (16/32/48px, tile variant) — valid ICO, no binary needs committing.
+try {
+  const sizes = [16, 32, 48];
+  const pngs = [];
+  for (const size of sizes) {
+    pngs.push(
+      await sharp(Buffer.from(svg("tile"))).resize(size, size).png().toBuffer(),
+    );
+  }
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(sizes.length, 4);
+  const entries = [];
+  let offset = 6 + sizes.length * 16;
+  sizes.forEach((size, i) => {
+    const e = Buffer.alloc(16);
+    e.writeUInt8(size, 0); // width (0 would mean 256)
+    e.writeUInt8(size, 1); // height
+    e.writeUInt8(0, 2); // palette colors
+    e.writeUInt8(0, 3); // reserved
+    e.writeUInt16LE(1, 4); // color planes
+    e.writeUInt16LE(32, 6); // bits per pixel
+    e.writeUInt32LE(pngs[i].length, 8);
+    e.writeUInt32LE(offset, 12);
+    offset += pngs[i].length;
+    entries.push(e);
+  });
+  writeFileSync("public/favicon.ico", Buffer.concat([header, ...entries, ...pngs]));
+  console.log("wrote public/favicon.ico");
+} catch (err) {
+  console.warn("generate-icons: failed for public/favicon.ico -", err.message);
 }
