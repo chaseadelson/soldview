@@ -7,7 +7,8 @@ import { getCurrentRole, roleHome } from "@/lib/auth";
  * points here): one fixed full-screen screen in the owner's
  * design A (2026-12-30) — deep green, "Real estate signs,
  * simplified.", the isometric house artwork, Create account /
- * Log in, no site chrome, no scrolling. Signed-in users never see
+ * Log in, no site chrome, no scrolling. The opening sign motion
+ * plays over it once per session. Signed-in users never see
  * it — same v3.1 rule as `/`: with a profile role, go straight to
  * that role's dashboard. The signed-out web homepage (`/`) keeps the
  * hero; this screen is the app's front door, not the website's.
