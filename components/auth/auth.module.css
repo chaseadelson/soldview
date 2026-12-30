@@ -97,3 +97,52 @@
 @keyframes svUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .fadeUp { animation: svUp 0.6s 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .fadeUp { animation: none; } }
+
+/* Welcome screen — the full-screen green front door (owner's mock,
+   2026-12-30). Fixed to the viewport so it can never scroll; the
+   inner column is sized to fit, shrinking on short screens. */
+.welcomePage {
+  position: fixed; inset: 0; overflow: hidden;
+  background: var(--green); color: var(--cream);
+  font-family: var(--body);
+  overscroll-behavior: none;
+}
+.welcomeInner {
+  width: 100%; max-width: 430px; height: 100%; margin: 0 auto;
+  box-sizing: border-box; text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+  padding: max(44px, env(safe-area-inset-top)) 24px max(26px, env(safe-area-inset-bottom));
+}
+.welcomeWordmark {
+  margin: 18px 0 0; font-family: var(--display); font-size: 40px;
+  font-weight: 600; letter-spacing: -0.01em; color: var(--cream);
+}
+.welcomeHeadline {
+  margin: 32px 0 0; font-family: var(--display); font-weight: 500;
+  font-size: 52px; line-height: 1.08; letter-spacing: -0.02em; color: var(--cream);
+}
+.welcomeSubGreen {
+  margin: 20px 0 0; max-width: 330px; font-size: 16px;
+  line-height: 1.5; color: rgba(250, 247, 240, 0.88);
+}
+.welcomeArt {
+  flex: 1; min-height: 0; width: 100%;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 10px 2px 22px; box-sizing: border-box;
+}
+.welcomeActionsGreen { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.primaryCream {
+  height: 56px; border-radius: 999px; background: var(--cream); color: var(--green);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; text-decoration: none;
+}
+.outlineCream {
+  height: 56px; border-radius: 999px; border: 1.5px solid rgba(250, 247, 240, 0.9);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; color: var(--cream); text-decoration: none;
+}
+@media (max-height: 720px) {
+  .welcomeHeadline { font-size: 42px; margin-top: 22px; }
+  .welcomeWordmark { font-size: 34px; margin-top: 12px; }
+  .welcomeSubGreen { font-size: 15px; margin-top: 14px; }
+}
