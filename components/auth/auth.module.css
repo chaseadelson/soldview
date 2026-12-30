@@ -1,12 +1,19 @@
 /* Log in / sign up screens. Colors: green #1D4634, cream #FAF7F0, rust #C2562F. */
-.page {
+/* The palette variables live on both screen roots: .page (log in /
+   sign up) and .welcomePage (the green welcome screen). Scoping them
+   to .page alone left the welcome screen's var() colors unresolved —
+   cream background, invisible art — caught on the owner's phone,
+   2026-12-30. */
+.page, .welcomePage {
   --green: #1d4634;
   --cream: #faf7f0;
   --rust: #c2562f;
   --muted: #6e7b73;
   --display: var(--font-display, "Fraunces", Georgia, serif);
   --body: var(--font-body, "Inter", system-ui, sans-serif);
+}
 
+.page {
   min-height: 100dvh;
   max-width: 420px;
   margin: 0 auto;
