@@ -1,7 +1,10 @@
 "use client";
 // Opening animation: full green screen with the cream sign, then the green
 // shrinks into the logo tile on the page and the sign glides into it.
-// Plays once per app session. Skipped for people with "reduce motion" on.
+// Plays once per app load (an in-memory flag, NOT storage: an installed
+// app's stored "seen" flag can outlive the session on iOS and mute the
+// intro forever — that bug bit us 2026-12-30). Skipped for people with
+// "reduce motion" on.
 //
 // Usage: give it a ref to the logo element it should land on.
 //   const logoRef = useRef<HTMLDivElement>(null);
@@ -18,7 +21,11 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 const GREEN = "#1D4634";
 const CREAM = "#FAF7F0";
-const SEEN_KEY = "sv-intro-seen";
+
+// Module-level on purpose: one play per app load. A stored flag
+// (sessionStorage) survives across opens in an installed iOS app,
+// so the intro would never replay there.
+let playedThisLoad = false;
 
 type Props = {
   targetRef: RefObject<HTMLElement | null>;
@@ -49,17 +56,15 @@ export default function SplashIntro({
 
   useLayoutEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let seen = false;
-    try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch {}
     const target = targetRef.current;
     const overlay = overlayRef.current;
     const sign = signRef.current;
-    if (seen || reduce || !target || !overlay || !sign) {
+    if (playedThisLoad || reduce || !target || !overlay || !sign) {
       setShow(false);
       onDone?.();
       return;
     }
-    try { sessionStorage.setItem(SEEN_KEY, "1"); } catch {}
+    playedThisLoad = true;
     onPlay?.();
 
     const r = target.getBoundingClientRect();
