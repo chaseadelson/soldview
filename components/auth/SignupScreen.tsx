@@ -1,7 +1,11 @@
 "use client";
-// Sign up screen with the Agent / Installer switch. You pass `onSignup`, which
-// creates the account with whatever auth you use now. Return an error message
-// string to show it, or nothing on success.
+// Sign up screen — the green "Create your account" design from the
+// owner's mock (2026-12-31): after picking a plan on /join, this is
+// the form screen. The role arrives preselected from the plan step
+// (defaultRole); there is no role switch here anymore — "Change"
+// goes back to /join to re-pick. You pass `onSignup`, which creates
+// the account with whatever auth you use now. Return an error
+// message string to show it, or nothing on success.
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import s from "./auth.module.css";
@@ -15,6 +19,7 @@ type Props = {
   loginHref?: string;
   defaultRole?: Role;
   // Shown under the button; change when your pricing is final.
+  // An empty line for a role hides the prices (signed-in visitors).
   priceLine?: Record<Role, string>;
 };
 
@@ -23,12 +28,16 @@ const DEFAULT_PRICES: Record<Role, string> = {
   installer: "Installers $49/mo · founding members save 20%.",
 };
 
+const PLAN_PRICE: Record<Role, number> = { agent: 29, installer: 49 };
+const PLAN_LABEL: Record<Role, string> = { agent: "Agent", installer: "Installer" };
+
 export default function SignupScreen({ onSignup, loginHref = "/login", defaultRole = "agent", priceLine = DEFAULT_PRICES }: Props) {
-  const [role, setRole] = useState<Role>(defaultRole);
+  const [role] = useState<Role>(defaultRole);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -47,59 +56,79 @@ export default function SignupScreen({ onSignup, loginHref = "/login", defaultRo
   }
 
   const ready = fullName && email && password && !busy;
+  const pricesHidden = priceLine[role] === "";
 
   return (
-    <div className={s.page}>
-      <main className={s.main} style={{ gap: 22 }}>
-        <div className={s.brand} style={{ gap: 10 }}>
-          <AppIcon size={56} />
-          <h1 className={s.heading}>Join <em>Soldview</em></h1>
+    <div className={s.signupPage}>
+      <div className={s.suInner}>
+        <div className={s.suTop}>
+          <Link href="/join" className={s.suBack} aria-label="Back to plans">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M20 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+          <div className={s.suLockup}>
+            <span className={s.suTile}><AppIcon size={30} /></span>
+            <span className={s.suWordmark}>Soldview</span>
+          </div>
         </div>
 
-        <form className={s.form} onSubmit={submit} noValidate>
-          <fieldset className={s.roles}>
-            <legend className={s.srOnly}>I am a</legend>
-            {(["agent", "installer"] as const).map((r) => (
-              <button key={r} type="button" className={`${s.role} ${role === r ? s.roleOn : ""}`}
-                aria-pressed={role === r} onClick={() => setRole(r)}>
-                {r === "agent" ? "Agent" : "Installer"}
-              </button>
-            ))}
-          </fieldset>
+        <h1 className={s.suHeadline}>Create your account</h1>
 
-          {error && <p className={s.error} role="alert">{error}</p>}
+        <div className={s.suMember}>
+          <span>
+            {PLAN_LABEL[role]} membership{pricesHidden ? "" : <> · ${PLAN_PRICE[role]}/mo</>}
+          </span>
+          <Link href={`/join?role=${role}`} className={s.suChange}>Change</Link>
+        </div>
 
-          <label>
-            <span className={s.srOnly}>Full name</span>
-            <input className={s.input} autoComplete="name" placeholder="Full name"
+        <form onSubmit={submit} noValidate>
+          {error && <p className={s.suError} role="alert">{error}</p>}
+
+          <label className={s.suField}>
+            <span className={s.suLabel}>Full name</span>
+            <input className={s.suInput} autoComplete="name"
               value={fullName} onChange={(e) => setFullName(e.target.value)} required />
           </label>
-          <label>
-            <span className={s.srOnly}>Email</span>
-            <input className={s.input} type="email" autoComplete="email" placeholder="Email"
+          <label className={s.suField}>
+            <span className={s.suLabel}>Email</span>
+            <input className={s.suInput} type="email" autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
-          <label>
-            <span className={s.srOnly}>Phone (optional)</span>
-            <input className={s.input} type="tel" autoComplete="tel" placeholder="Phone (optional)"
+          <label className={s.suField}>
+            <span className={s.suLabel}>Phone (optional)</span>
+            <input className={s.suInput} type="tel" autoComplete="tel"
               value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
-          <label>
-            <span className={s.srOnly}>Password</span>
-            <input className={s.input} type="password" autoComplete="new-password" placeholder="Password"
-              value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <label className={s.suField}>
+            <span className={s.suLabel}>Password</span>
+            <span className={s.suPasswordWrap}>
+              <input className={s.suInput} type={showPassword ? "text" : "password"} autoComplete="new-password"
+                value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className={s.suEye} onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="currentColor" strokeWidth="1.8" />
+                  <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8" />
+                  {showPassword && <path d="M4 20 20 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
+                </svg>
+              </button>
+            </span>
           </label>
 
-          <button className={s.primary} type="submit" disabled={!ready}>
+          <button className={s.suSubmit} type="submit" disabled={!ready}>
             {busy ? "Creating account…" : "Create account"}
           </button>
-          <p className={s.fine}>{priceLine[role]}<br />Nothing is charged today.</p>
+          <p className={s.suFine}>
+            {!pricesHidden && <>Founding members save 20%.<br /></>}
+            Nothing is charged today.
+          </p>
         </form>
-      </main>
 
-      <footer className={s.footer}>
-        <p style={{ margin: 0 }}>Have an account? <Link href={loginHref} style={{ fontWeight: 600, color: "inherit" }}>Log in</Link></p>
-      </footer>
+        <p className={s.suLogin}>
+          Have an account? <Link href={loginHref}>Log in</Link>
+        </p>
+      </div>
     </div>
   );
 }

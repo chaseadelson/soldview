@@ -4,7 +4,7 @@
    to .page alone left the welcome screen's var() colors unresolved —
    cream background, invisible art — caught on the owner's phone,
    2026-12-30. */
-.page, .welcomePage, .joinPage {
+.page, .welcomePage, .joinPage, .signupPage {
   --green: #1d4634;
   --cream: #faf7f0;
   --rust: #c2562f;
@@ -244,3 +244,64 @@
   .joinPriceNum { font-size: 50px; }
   .joinBullets { font-size: 17px; gap: 10px; }
 }
+
+/* ---- Sign up screen (owner's green "Create your account" mock,
+   2026-12-31: the form the /join plan step lands on) ---- */
+.signupPage {
+  min-height: 100dvh; background: #063626; color: var(--cream);
+  font-family: var(--sans);
+}
+.suInner {
+  width: 100%; max-width: 430px; margin: 0 auto; min-height: 100dvh;
+  box-sizing: border-box; padding: 16px 26px 28px;
+  display: flex; flex-direction: column;
+}
+.suTop { position: relative; display: flex; justify-content: center; align-items: center; min-height: 52px; }
+.suBack {
+  position: absolute; left: -6px; top: 50%; transform: translateY(-50%);
+  color: var(--cream); display: inline-flex; padding: 6px;
+}
+.suLockup { display: flex; align-items: center; gap: 11px; }
+.suTile {
+  width: 52px; height: 52px; border-radius: 14px; background: var(--cream);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.suWordmark { font-weight: 800; font-size: 31px; letter-spacing: -0.01em; }
+.suHeadline {
+  margin: 32px 0 0; font-weight: 800; font-size: 41px; line-height: 1.1;
+  letter-spacing: -0.015em; color: var(--cream);
+}
+.suMember {
+  margin-top: 16px; display: flex; align-items: baseline; justify-content: space-between;
+  font-weight: 700; font-size: 17px;
+}
+.suChange { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.suError {
+  margin: 18px 0 0; background: rgba(255, 122, 89, 0.16);
+  border: 1px solid rgba(255, 150, 120, 0.55); color: #ffd9cf;
+  border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.4;
+}
+.suField { display: block; margin-top: 20px; }
+.suLabel { display: block; font-weight: 700; font-size: 16.5px; margin-bottom: 8px; }
+.suInput {
+  width: 100%; box-sizing: border-box; background: transparent;
+  border: 1.5px solid rgba(250, 247, 240, 0.8); border-radius: 14px;
+  padding: 14px 16px; color: var(--cream); font: inherit; font-size: 17px; outline: none;
+}
+.suInput:focus { border-color: var(--cream); background: rgba(250, 247, 240, 0.06); }
+.suPasswordWrap { position: relative; display: block; }
+.suPasswordWrap .suInput { padding-right: 52px; }
+.suEye {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; color: rgba(250, 247, 240, 0.85);
+  display: inline-flex; padding: 8px; cursor: pointer;
+}
+.suSubmit {
+  margin-top: 30px; width: 100%; background: var(--cream); color: #063626;
+  border: 0; border-radius: 999px; padding: 17px;
+  font: inherit; font-weight: 800; font-size: 19px; cursor: pointer;
+}
+.suSubmit:disabled { opacity: 0.55; cursor: default; }
+.suFine { text-align: center; margin: 18px 0 0; font-size: 16.5px; line-height: 1.5; }
+.suLogin { margin: auto 0 0; padding-top: 26px; text-align: center; font-size: 15px; color: rgba(250, 247, 240, 0.75); }
+.suLogin a { color: var(--cream); font-weight: 700; }
