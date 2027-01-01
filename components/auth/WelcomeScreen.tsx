@@ -20,7 +20,7 @@ type Props = {
   intro?: boolean;
 };
 
-export default function WelcomeScreen({ signupHref = "/signup", loginHref = "/login", intro = true }: Props) {
+export default function WelcomeScreen({ signupHref = "/join", loginHref = "/login", intro = true }: Props) {
   const logoRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false); // true only when the splash actually plays
   const fade = playing ? s.fadeUp : undefined;
@@ -53,7 +53,7 @@ export default function WelcomeScreen({ signupHref = "/signup", loginHref = "/lo
         </div>
         <div className={`${s.welcomeActionsGreen} ${fade ?? ""}`}>
           <Link href={signupHref} className={s.primaryCream}>
-            Create account
+            Join now
           </Link>
           <Link href={loginHref} className={s.outlineCream}>
             Log in

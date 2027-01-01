@@ -28,11 +28,14 @@ const DEMO_MESSAGE =
 
 export default function SignupClient({
   hidePrices = false,
+  defaultRole = "agent",
 }: {
   hidePrices?: boolean;
+  defaultRole?: "agent" | "installer";
 }) {
   return (
     <SignupScreen
+      defaultRole={defaultRole}
       priceLine={
         hidePrices ? { agent: "", installer: "" } : undefined
       }
