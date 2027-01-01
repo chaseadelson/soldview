@@ -55,7 +55,7 @@ export default function SignupScreen({ onSignup, loginHref = "/login", defaultRo
     }
   }
 
-  const ready = fullName && email && password && !busy;
+  const ready = fullName && email && phone && password && !busy;
   const pricesHidden = priceLine[role] === "";
 
   return (
@@ -96,9 +96,9 @@ export default function SignupScreen({ onSignup, loginHref = "/login", defaultRo
               value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className={s.suField}>
-            <span className={s.suLabel}>Phone (optional)</span>
+            <span className={s.suLabel}>Phone</span>
             <input className={s.suInput} type="tel" autoComplete="tel"
-              value={phone} onChange={(e) => setPhone(e.target.value)} />
+              value={phone} onChange={(e) => setPhone(e.target.value)} required />
           </label>
           <label className={s.suField}>
             <span className={s.suLabel}>Password</span>

@@ -4,7 +4,7 @@
  * Signup wiring for the auth set's SignupScreen (components/auth):
  * the screen only draws; this performs the real Supabase sign-up,
  * exactly as components/AuthForm did in signup mode —
- *  - name, role and (optional) phone go as user metadata
+ *  - name, role and phone go as user metadata
  *    (`options.data`); the `handle_new_user` database trigger
  *    (migration 20261202000002) copies them into `profiles` + the
  *    role stub table, so the phone the screen collects IS stored;
@@ -45,8 +45,8 @@ export default function SignupClient({
 
         // Metadata is what the handle_new_user trigger reads to build
         // the profiles row — role here can only be agent/installer.
-        const metadata: Record<string, string> = { name: fullName, role };
-        if (phone.trim()) metadata.phone = phone.trim();
+        // Phone is required by the screen (owner's call, 2026-12-31).
+        const metadata: Record<string, string> = { name: fullName, role, phone: phone.trim() };
         const { error } = await supabase.auth.signUp({
           email,
           password,
