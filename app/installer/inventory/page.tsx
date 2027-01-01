@@ -1,6 +1,7 @@
 import AssetScanner from "@/components/AssetScanner";
 import DashboardShell from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
+import GearUpCard from "@/components/GearUpCard";
 import InventoryManager from "@/components/InventoryManager";
 import { requireRole } from "@/lib/auth";
 import { getInstallerAssets, type InstallerAsset } from "@/lib/data";
@@ -48,7 +49,10 @@ export default async function InstallerInventoryPage() {
           <AssetScanner mode="inventory" refreshMode="reload" />
         </div>
       )}
-      <InventoryManager initialAssets={assets} demo={demo} />
+      <GearUpCard />
+      <div className="mt-7">
+        <InventoryManager initialAssets={assets} demo={demo} />
+      </div>
     </DashboardShell>
   );
 }

@@ -11,6 +11,7 @@ import AvailabilityToggle from "@/components/AvailabilityToggle";
 import { installerNav as NAV } from "@/lib/nav";
 import DashboardShell, { StatTile } from "@/components/DashboardShell";
 import DemoBadge from "@/components/DemoBadge";
+import GearUpCard from "@/components/GearUpCard";
 import { requireRole } from "@/lib/auth";
 import { formatCents, platformConfig } from "@/lib/config";
 import {
@@ -264,6 +265,8 @@ function LiveInstallerDashboard({
         )}
       </section>
 
+      <GearUpCard />
+
       <section className="mt-7">
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
           <Star className="h-5 w-5 text-accent" aria-hidden /> Inventory snapshot
@@ -411,6 +414,8 @@ function DemoInstallerDashboard() {
           ))}
         </ul>
       </section>
+
+      <GearUpCard />
 
       <section className="mt-7">
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
